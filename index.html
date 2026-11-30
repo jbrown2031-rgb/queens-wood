@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="description" content="Explore Queen's Wood in Highgate with live trail navigation, flora identification, wildlife sightings, and woodland guides.">
-    <meta name="app-version" content="1.2.5">
+    <meta name="app-version" content="1.2.6">
     <meta name="theme-color" content="#ffffff">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
@@ -261,7 +261,7 @@
                         <!-- Viewfinder framing guides -->
                         <div class="pointer-events-none absolute inset-5 border-2 border-white/35 rounded-2xl"></div>
                         <!-- Autofocus Status Pill -->
-                        <div class="pointer-events-none absolute top-3.5 left-1/2 -translate-x-1/2 bg-black/60 backdrop-blur-md text-white px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide flex items-center gap-1.5 border border-white/15">
+                        <div class="pointer-events-none absolute top-3.5 left-1/2 -translate-x-1/2 bg-black/60 backdrop-blur-md text-white px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide flex items-center gap-1.5 border border-white/15 whitespace-nowrap">
                             <span id="camera-af-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
                             <span id="camera-af-label">AF Auto</span>
                         </div>
@@ -278,19 +278,33 @@
                         <button type="button" onclick="flipLiveCamera()" title="Switch camera" class="absolute top-3 right-3 bg-black/60 backdrop-blur-md text-white h-9 w-9 rounded-full flex items-center justify-center hover:bg-black/80 transition-colors">
                             <i class="ph-bold ph-camera-rotate"></i>
                         </button>
-                        <!-- Zoom & Shutter Controls -->
+                        <!-- Zoom, Native Camera & Shutter Controls -->
                         <div class="absolute bottom-3 inset-x-0 flex flex-col items-center gap-2 pointer-events-none">
                             <div class="pointer-events-auto flex items-center gap-1 bg-black/55 backdrop-blur-md px-2 py-1 rounded-full border border-white/15">
                                 <button type="button" onclick="setCameraZoom(1)" data-zoom="1" class="camera-zoom-btn px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-gray-900 transition-colors">1x</button>
                                 <button type="button" onclick="setCameraZoom(1.5)" data-zoom="1.5" class="camera-zoom-btn px-2 py-0.5 rounded-full text-[10px] font-bold text-white/85 hover:text-white transition-colors">1.5x</button>
                                 <button type="button" onclick="setCameraZoom(2.5)" data-zoom="2.5" class="camera-zoom-btn px-2 py-0.5 rounded-full text-[10px] font-bold text-white/85 hover:text-white transition-colors">2.5x</button>
                             </div>
-                            <button type="button" onclick="captureLiveCameraPhoto()" aria-label="Capture photo" class="pointer-events-auto h-14 w-14 rounded-full bg-white p-1 shadow-xl active:scale-95 transition-transform">
-                                <span class="block w-full h-full rounded-full border-2 border-gray-900 bg-white"></span>
-                            </button>
+                            <div class="relative w-full flex items-center justify-center px-4">
+                                <button type="button" onclick="captureLiveCameraPhoto()" aria-label="Capture photo" class="pointer-events-auto h-14 w-14 rounded-full bg-white p-1 shadow-xl active:scale-95 transition-transform">
+                                    <span class="block w-full h-full rounded-full border-2 border-gray-900 bg-white"></span>
+                                </button>
+                                <button type="button" onclick="openNativeCameraFallback()" title="Open phone's native camera with full macro autofocus" class="pointer-events-auto absolute right-4 bg-black/65 hover:bg-black/85 backdrop-blur-md text-white px-3 py-1.5 rounded-full text-[10px] font-bold border border-white/20 flex items-center gap-1 transition-colors">
+                                    <i class="ph-bold ph-aperture text-xs text-emerald-400"></i> Native Cam
+                                </button>
+                            </div>
                         </div>
                     </div>
-                    <p class="text-[11px] text-center text-gray-500">Tap anywhere on the leaf or flower to refocus</p>
+                    <!-- Manual Macro / Focus Distance Slider (Shown automatically when supported by hardware) -->
+                    <div id="camera-focus-slider-wrap" class="hidden bg-white rounded-2xl px-3.5 py-2.5 border border-gray-200 shadow-sm items-center gap-2.5">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-emerald-700 shrink-0">Macro</span>
+                        <input type="range" id="camera-focus-slider" min="0" max="1" step="0.02" value="0.2" oninput="setManualFocusDistance(this.value)" class="flex-1 accent-blue-600 h-1.5 bg-gray-200 rounded-lg cursor-pointer">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-gray-500 shrink-0">Far</span>
+                        <button type="button" onclick="resetContinuousAutofocus()" class="bg-blue-50 hover:bg-blue-100 text-blue-700 text-[10px] font-bold px-2.5 py-1 rounded-full shrink-0 transition-colors">
+                            Auto
+                        </button>
+                    </div>
+                    <p id="camera-af-hint" class="text-[11px] text-center text-gray-500">Tap anywhere on the leaf or flower to refocus</p>
                 </div>
 
                 <!-- Image Preview (Hidden by default) -->
@@ -418,18 +432,15 @@
                         <div class="w-0.5 h-8 bg-gray-300 my-1 border-dashed border-l-[3px] border-gray-300"></div>
                         <div class="w-4 h-4 flex items-center justify-center text-red-500"><i class="ph-fill ph-map-pin text-xl"></i></div>
                     </div>
-                    <div class="flex flex-col gap-2.5 flex-1">
-                        <input type="text" id="route-start" list="wood-locations-list" value="Your Location" oninput="updateRouteEstimate()" onchange="updateRouteEstimate()" placeholder="Choose start location..." class="bg-gray-100 rounded-xl px-4 py-3 outline-none text-base sm:text-sm font-medium w-full">
-                        <input type="text" id="route-end" list="wood-locations-list" oninput="updateRouteEstimate()" onchange="updateRouteEstimate()" placeholder="Destination..." class="bg-gray-100 rounded-xl px-4 py-3 outline-none text-base sm:text-sm font-medium w-full">
-                        <datalist id="wood-locations-list">
-                            <option value="Your Location">
-                            <option value="Queenswood Road Entrance">
-                            <option value="Muswell Hill Road Entrance">
-                            <option value="Wood Vale Entrance">
-                            <option value="Connaught Gardens Entrance">
-                            <option value="Queen's Wood Cafe">
-                            <option value="Frog Pool">
-                        </datalist>
+                    <div class="flex flex-col gap-2.5 flex-1 relative">
+                        <div class="relative">
+                            <input type="text" id="route-start" value="Your Location" onfocus="openPlannerDropdown('start')" oninput="handlePlannerInput('start')" placeholder="Choose start location..." autocomplete="off" class="bg-gray-100 rounded-xl px-4 py-3 outline-none text-base sm:text-sm font-medium w-full">
+                            <div id="route-start-dropdown" class="hidden absolute left-0 right-0 top-full mt-1 z-30 bg-white rounded-2xl shadow-xl border border-gray-200 max-h-48 overflow-y-auto divide-y divide-gray-100"></div>
+                        </div>
+                        <div class="relative">
+                            <input type="text" id="route-end" onfocus="openPlannerDropdown('end')" oninput="handlePlannerInput('end')" placeholder="Destination..." autocomplete="off" class="bg-gray-100 rounded-xl px-4 py-3 outline-none text-base sm:text-sm font-medium w-full">
+                            <div id="route-end-dropdown" class="hidden absolute left-0 right-0 top-full mt-1 z-30 bg-white rounded-2xl shadow-xl border border-gray-200 max-h-48 overflow-y-auto divide-y divide-gray-100"></div>
+                        </div>
                     </div>
                     <button type="button" onclick="swapRouteLocations()" title="Swap start and destination" class="h-10 w-10 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 flex items-center justify-center shrink-0 transition-colors">
                         <i class="ph-bold ph-arrows-down-up text-base"></i>
@@ -476,7 +487,7 @@
 
         <!-- ================= LOG SIGHTING MODAL (Overlay) ================= -->
         <div id="sighting-modal" onclick="if(event.target===this) closeSightingModal()" class="hidden absolute inset-0 z-[2100] bg-black/50 backdrop-blur-sm items-end sm:items-center justify-center p-4">
-            <div class="bg-white w-full rounded-3xl p-5 shadow-2xl flex flex-col gap-4">
+            <div class="bg-white w-full max-h-[90%] overflow-y-auto rounded-3xl p-5 shadow-2xl flex flex-col gap-4">
                 <div class="flex items-center justify-between">
                     <h3 class="text-lg font-bold text-gray-800">Log Woodland Sighting</h3>
                     <button type="button" onclick="closeSightingModal()" class="h-8 w-8 rounded-full bg-gray-100 text-gray-600 flex items-center justify-center hover:bg-gray-200">
@@ -698,7 +709,7 @@
             <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex flex-col gap-3">
                 <div class="flex items-center justify-between">
                     <span class="font-bold text-gray-800 text-sm">App Updates</span>
-                    <span id="app-version-badge" class="text-[10px] font-bold bg-gray-100 text-gray-700 px-2.5 py-0.5 rounded-full">v1.2.5</span>
+                    <span id="app-version-badge" class="text-[10px] font-bold bg-gray-100 text-gray-700 px-2.5 py-0.5 rounded-full">v1.2.6</span>
                 </div>
                 <p id="app-update-status" class="text-[11px] text-gray-500 leading-relaxed">
                     Queen's Wood checks automatically for new trails and features whenever you open the app online. Your saved sightings stay safe during updates.
@@ -852,83 +863,431 @@
         }
 
         // --- App Version, API Keys & Survey Endpoint ---
-        const APP_VERSION = '1.2.5';
+        const APP_VERSION = '1.2.6';
         const DEFAULT_PLANTNET_KEY = '2b10AwWzsi1yxZmzJmtsTaJ8iu';
         const DEFAULT_CARTO_KEY = 'cb1_5arr_1_a69c0835649c763d497668d0';
-        const FORMSPREE_ENDPOINT = 'https://formspree.io/f/xyewqpwd';
+        const FORMSPREE_ENDPOINT = 'https://formspree.io/f/xanyqwer';
+
         let plantNetApiKey = safeGetStorage('qw_plantnet_key', DEFAULT_PLANTNET_KEY);
         let cartoApiKey = safeGetStorage('qw_carto_key', DEFAULT_CARTO_KEY);
 
-        // --- Map, Navigation & Camera State ---
+        // --- App, Map & GPS State ---
         let currentTab = 'home';
         let directionsMap = null;
         let topoTileLayer = null;
         let fallbackTileLayer = null;
-        let userLocationMarker = null;
-        let userAccuracyCircle = null;
         let trailOverlayLayer = null;
+        let showTrailsEnabled = true;
         let currentRouteLayer = null;
         let activeNavigationState = null;
+
+        const FALLBACK_USER_LOCATION = [51.580083, -0.143348];
+        let currentUserLocation = [...FALLBACK_USER_LOCATION];
+        let userLocationMarker = null;
+        let userAccuracyCircle = null;
+        let gpsWatchId = null;
+        let isUsingLiveGps = false;
+        let hasDeviceCompassHeading = false;
         let locationMarkers = [];
         let liveCommunityObservations = [];
-        let showTrailsEnabled = true;
 
-        const FALLBACK_USER_LOCATION = [51.58034, -0.14191]; // Queenswood Road Entrance fallback
-        let currentUserLocation = [...FALLBACK_USER_LOCATION];
-        let isUsingLiveGps = false;
-        let gpsWatchId = null;
-        let hasDeviceCompassHeading = false;
-
+        // --- Camera & Sighting Photo State ---
         let activeCameraStream = null;
         let currentCameraFacing = 'environment';
         let currentCameraZoom = 1;
+        let cameraHardwareCaps = {
+            focusModes: [],
+            supportsPoi: false,
+            focusDistance: null
+        };
         let pendingSightingPhotoDataUrl = '';
 
-        // --- Exact Queen's Wood Landmarks & Entrances ---
+        // --- Key Landmarks & Entrances in Queen's Wood ---
         const QUEEN_WOOD_LOCATIONS = [
             {
+                name: 'Queenswood Road Entrance',
+                type: 'South-West Woodland Entrance',
+                coords: [51.580083, -0.143348],
+                icon: 'ph-signpost',
+                color: 'bg-emerald-600'
+            },
+            {
                 name: "Queen's Wood Cafe",
-                coords: [51.58154, -0.14634],
-                type: "Cafe & Lodge 42",
-                icon: "ph-coffee",
-                color: "bg-amber-600"
+                type: 'Community Organic Cafe (Lodge 42)',
+                coords: [51.581317, -0.146159],
+                icon: 'ph-coffee',
+                color: 'bg-amber-600'
             },
             {
-                name: "Frog Pool",
+                name: 'Muswell Hill Road Entrance',
+                type: 'North-West Woodland Entrance',
+                coords: [51.583263, -0.144965],
+                icon: 'ph-signpost',
+                color: 'bg-emerald-600'
+            },
+            {
+                name: 'Connaught Gardens Entrance',
+                type: 'North-East Woodland Entrance',
+                coords: [51.583835, -0.141586],
+                icon: 'ph-signpost',
+                color: 'bg-emerald-600'
+            },
+            {
+                name: 'Wood Vale Entrance',
+                type: 'East Woodland Entrance',
+                coords: [51.58281, -0.139341],
+                icon: 'ph-signpost',
+                color: 'bg-emerald-600'
+            },
+            {
+                name: 'Frog Pool',
+                type: 'Historic Wildlife & Amphibian Pond',
                 coords: [51.58179, -0.14290],
-                type: "Wildlife Pond",
-                icon: "ph-drop",
-                color: "bg-teal-600"
-            },
-            {
-                name: "Queenswood Road Entrance",
-                coords: [51.58034, -0.14191],
-                type: "South Entrance",
-                icon: "ph-signpost",
-                color: "bg-green-700"
-            },
-            {
-                name: "Muswell Hill Road Entrance",
-                coords: [51.58110, -0.14686],
-                type: "West Entrance",
-                icon: "ph-signpost",
-                color: "bg-green-700"
-            },
-            {
-                name: "Wood Vale Entrance",
-                coords: [51.58302, -0.13837],
-                type: "East Entrance",
-                icon: "ph-signpost",
-                color: "bg-green-700"
-            },
-            {
-                name: "Connaught Gardens Entrance",
-                coords: [51.58390, -0.14161],
-                type: "North Entrance",
-                icon: "ph-signpost",
-                color: "bg-green-700"
+                icon: 'ph-waves',
+                color: 'bg-blue-600'
             }
         ];
+
+        // --- Live Autofocus Camera Viewfinder ---
+        function openNativeCameraFallback() {
+            stopLiveCamera(true);
+            const fallbackInput = document.getElementById('plant-camera-fallback');
+            if (fallbackInput) fallbackInput.click();
+        }
+
+        async function applyTrackFocusConstraints(track, constraintList) {
+            if (!track || typeof track.applyConstraints !== 'function') return false;
+            for (const item of constraintList) {
+                try {
+                    await track.applyConstraints({ advanced: [item] });
+                    return true;
+                } catch (_) {
+                    // Try next supported constraint combination
+                }
+            }
+            return false;
+        }
+
+        async function resetContinuousAutofocus() {
+            const track = activeCameraStream?.getVideoTracks()?.[0];
+            const afLabel = document.getElementById('camera-af-label');
+            const afDot = document.getElementById('camera-af-dot');
+            if (!track) return;
+
+            if (cameraHardwareCaps.focusModes.includes('continuous')) {
+                await applyTrackFocusConstraints(track, [{ focusMode: 'continuous' }]);
+                if (afLabel) afLabel.textContent = 'AF Auto';
+                if (afDot) afDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+            }
+        }
+
+        async function setManualFocusDistance(rawVal) {
+            const track = activeCameraStream?.getVideoTracks()?.[0];
+            const afLabel = document.getElementById('camera-af-label');
+            const afDot = document.getElementById('camera-af-dot');
+            const distRange = cameraHardwareCaps.focusDistance;
+            if (!track || !distRange) return;
+
+            const t = Math.max(0, Math.min(1, parseFloat(rawVal) || 0));
+            const targetDist = distRange.min + t * (distRange.max - distRange.min);
+
+            const ok = await applyTrackFocusConstraints(track, [
+                { focusMode: 'manual', focusDistance: targetDist },
+                { focusDistance: targetDist }
+            ]);
+
+            if (ok) {
+                if (afLabel) afLabel.textContent = 'AF Manual';
+                if (afDot) afDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
+            }
+        }
+
+        async function startLiveCamera() {
+            const uploadBox = document.getElementById('upload-options-container');
+            const cameraBox = document.getElementById('live-camera-container');
+            const previewBox = document.getElementById('image-preview-container');
+            const resultsBox = document.getElementById('plant-results');
+            const videoEl = document.getElementById('camera-stream-video');
+            const noticeEl = document.getElementById('camera-status-notice');
+            const afLabel = document.getElementById('camera-af-label');
+            const afDot = document.getElementById('camera-af-dot');
+            const afHint = document.getElementById('camera-af-hint');
+            const sliderWrap = document.getElementById('camera-focus-slider-wrap');
+            const reticle = document.getElementById('camera-focus-reticle');
+
+            if (noticeEl) noticeEl.classList.add('hidden');
+            if (reticle) reticle.classList.add('hidden');
+            if (previewBox) {
+                previewBox.classList.add('hidden');
+                previewBox.classList.remove('flex');
+            }
+            if (resultsBox) resultsBox.classList.add('hidden');
+            if (sliderWrap) {
+                sliderWrap.classList.add('hidden');
+                sliderWrap.classList.remove('flex');
+            }
+            cameraHardwareCaps = { focusModes: [], supportsPoi: false, focusDistance: null };
+
+            if (activeCameraStream) {
+                activeCameraStream.getTracks().forEach(track => track.stop());
+                activeCameraStream = null;
+            }
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                const fallbackInput = document.getElementById('plant-camera-fallback');
+                if (fallbackInput) fallbackInput.click();
+                return;
+            }
+
+            try {
+                let stream = null;
+                const constraintAttempts = [
+                    {
+                        audio: false,
+                        video: {
+                            facingMode: { ideal: currentCameraFacing },
+                            width: { ideal: 1920 },
+                            height: { ideal: 1080 },
+                            advanced: [{ focusMode: 'continuous' }]
+                        }
+                    },
+                    {
+                        audio: false,
+                        video: {
+                            facingMode: { ideal: currentCameraFacing },
+                            width: { ideal: 1280 },
+                            height: { ideal: 960 }
+                        }
+                    },
+                    {
+                        audio: false,
+                        video: { facingMode: currentCameraFacing }
+                    },
+                    {
+                        audio: false,
+                        video: true
+                    }
+                ];
+
+                let lastErr = null;
+                for (const constraints of constraintAttempts) {
+                    try {
+                        stream = await navigator.mediaDevices.getUserMedia(constraints);
+                        if (stream) break;
+                    } catch (err) {
+                        lastErr = err;
+                    }
+                }
+
+                if (!stream) {
+                    throw lastErr || new Error('Camera unavailable');
+                }
+
+                activeCameraStream = stream;
+                if (uploadBox) uploadBox.classList.add('hidden');
+                if (cameraBox) {
+                    cameraBox.classList.remove('hidden');
+                    cameraBox.classList.add('flex');
+                }
+
+                if (videoEl) {
+                    videoEl.srcObject = stream;
+                    await videoEl.play().catch(() => {});
+                }
+
+                const videoTrack = stream.getVideoTracks()[0];
+                if (videoTrack && typeof videoTrack.getCapabilities === 'function') {
+                    const caps = videoTrack.getCapabilities() || {};
+                    const modes = Array.isArray(caps.focusMode) ? caps.focusMode : [];
+                    cameraHardwareCaps.focusModes = modes;
+                    cameraHardwareCaps.supportsPoi = Array.isArray(caps.pointsOfInterest) || 'pointsOfInterest' in caps;
+
+                    if (caps.focusDistance && typeof caps.focusDistance.min === 'number' && typeof caps.focusDistance.max === 'number' && caps.focusDistance.max > caps.focusDistance.min) {
+                        cameraHardwareCaps.focusDistance = {
+                            min: caps.focusDistance.min,
+                            max: caps.focusDistance.max
+                        };
+                        if (sliderWrap) {
+                            sliderWrap.classList.remove('hidden');
+                            sliderWrap.classList.add('flex');
+                        }
+                    }
+
+                    if (modes.includes('continuous')) {
+                        await applyTrackFocusConstraints(videoTrack, [{ focusMode: 'continuous' }]);
+                    }
+                }
+
+                const hasHardwareAf = cameraHardwareCaps.focusModes.length > 0;
+                if (hasHardwareAf) {
+                    if (afLabel) afLabel.textContent = 'AF Auto';
+                    if (afDot) afDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+                    if (afHint) afHint.textContent = 'Tap anywhere on the leaf or flower to refocus';
+                } else {
+                    // iOS Safari & desktop webcams do not expose WebRTC focusMode APIs
+                    if (afLabel) afLabel.textContent = 'Web Cam';
+                    if (afDot) afDot.className = 'w-1.5 h-1.5 rounded-full bg-sky-400';
+                    if (afHint) afHint.textContent = 'For close-up macro autofocus on iPhone, tap Native Cam';
+                }
+
+                setCameraZoom(1);
+            } catch (err) {
+                stopLiveCamera(true);
+                if (noticeEl) {
+                    noticeEl.textContent = 'Live camera blocked or unavailable — opening your phone camera/gallery instead.';
+                    noticeEl.classList.remove('hidden');
+                }
+                const fallbackInput = document.getElementById('plant-camera-fallback');
+                if (fallbackInput) fallbackInput.click();
+            }
+        }
+
+        function stopLiveCamera(keepNotice = false) {
+            if (activeCameraStream) {
+                activeCameraStream.getTracks().forEach(track => track.stop());
+                activeCameraStream = null;
+            }
+            const videoEl = document.getElementById('camera-stream-video');
+            const cameraBox = document.getElementById('live-camera-container');
+            const uploadBox = document.getElementById('upload-options-container');
+            const noticeEl = document.getElementById('camera-status-notice');
+            const sliderWrap = document.getElementById('camera-focus-slider-wrap');
+            const reticle = document.getElementById('camera-focus-reticle');
+
+            if (videoEl) videoEl.srcObject = null;
+            if (cameraBox) {
+                cameraBox.classList.add('hidden');
+                cameraBox.classList.remove('flex');
+            }
+            if (sliderWrap) {
+                sliderWrap.classList.add('hidden');
+                sliderWrap.classList.remove('flex');
+            }
+            if (uploadBox) uploadBox.classList.remove('hidden');
+            if (reticle) reticle.classList.add('hidden');
+            if (!keepNotice && noticeEl) noticeEl.classList.add('hidden');
+        }
+
+        function flipLiveCamera() {
+            currentCameraFacing = currentCameraFacing === 'environment' ? 'user' : 'environment';
+            startLiveCamera();
+        }
+
+        async function setCameraZoom(zoomLevel) {
+            currentCameraZoom = zoomLevel;
+            const videoEl = document.getElementById('camera-stream-video');
+
+            document.querySelectorAll('.camera-zoom-btn').forEach(btn => {
+                const val = Number(btn.getAttribute('data-zoom'));
+                if (val === zoomLevel) {
+                    btn.className = 'camera-zoom-btn px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-gray-900 transition-colors';
+                } else {
+                    btn.className = 'camera-zoom-btn px-2 py-0.5 rounded-full text-[10px] font-bold text-white/85 hover:text-white transition-colors';
+                }
+            });
+
+            let usedHardwareZoom = false;
+            const track = activeCameraStream?.getVideoTracks()?.[0];
+            if (track && typeof track.getCapabilities === 'function') {
+                const caps = track.getCapabilities() || {};
+                if (caps.zoom && typeof caps.zoom.min === 'number' && typeof caps.zoom.max === 'number') {
+                    const targetZoom = Math.min(caps.zoom.max, Math.max(caps.zoom.min, zoomLevel));
+                    try {
+                        await track.applyConstraints({ advanced: [{ zoom: targetZoom }] });
+                        usedHardwareZoom = true;
+                    } catch (_) {
+                        usedHardwareZoom = false;
+                    }
+                }
+            }
+
+            if (videoEl) {
+                videoEl.style.transform = usedHardwareZoom ? 'scale(1)' : `scale(${zoomLevel})`;
+            }
+        }
+
+        async function handleViewfinderTap(event) {
+            if (event.target.closest('button')) return;
+
+            const box = document.getElementById('camera-viewfinder-box');
+            const reticle = document.getElementById('camera-focus-reticle');
+            const afLabel = document.getElementById('camera-af-label');
+            const afDot = document.getElementById('camera-af-dot');
+            if (!box || !reticle) return;
+
+            const rect = box.getBoundingClientRect();
+            const relX = Math.max(0.05, Math.min(0.95, (event.clientX - rect.left) / rect.width));
+            const relY = Math.max(0.05, Math.min(0.95, (event.clientY - rect.top) / rect.height));
+
+            reticle.style.left = `${relX * 100}%`;
+            reticle.style.top = `${relY * 100}%`;
+            reticle.classList.remove('hidden', 'focus-reticle-animate');
+            void reticle.offsetWidth;
+            reticle.classList.add('focus-reticle-animate');
+
+            const track = activeCameraStream?.getVideoTracks()?.[0];
+            const modes = cameraHardwareCaps.focusModes;
+
+            if (!track || modes.length === 0) {
+                // Browser (e.g., iOS Safari) blocks WebRTC focus constraints; re-apply track video constraints to nudge lens
+                if (track && typeof track.applyConstraints === 'function') {
+                    await track.applyConstraints({ facingMode: { ideal: currentCameraFacing } }).catch(() => {});
+                }
+                if (afLabel) afLabel.textContent = 'Use Native Cam';
+                if (afDot) afDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
+                setTimeout(() => {
+                    reticle.classList.add('hidden');
+                    if (afLabel) afLabel.textContent = 'Web Cam';
+                    if (afDot) afDot.className = 'w-1.5 h-1.5 rounded-full bg-sky-400';
+                }, 1400);
+                return;
+            }
+
+            if (afLabel) afLabel.textContent = 'Focusing...';
+            if (afDot) afDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping';
+
+            const poi = [{ x: relX, y: relY }];
+
+            if (modes.includes('single-shot')) {
+                await applyTrackFocusConstraints(track, [
+                    { focusMode: 'single-shot', pointsOfInterest: poi },
+                    { focusMode: 'single-shot' }
+                ]);
+                // Give the physical lens voice-coil motor 450ms to sweep & lock
+                await new Promise(r => setTimeout(r, 450));
+            } else if (modes.includes('manual') && modes.includes('continuous')) {
+                // Force a full lens focus sweep by briefly toggling manual -> continuous
+                const distRange = cameraHardwareCaps.focusDistance;
+                const midDist = distRange ? (distRange.min + (distRange.max - distRange.min) * 0.25) : undefined;
+                await applyTrackFocusConstraints(track, [
+                    midDist !== undefined ? { focusMode: 'manual', focusDistance: midDist } : { focusMode: 'manual' },
+                    { focusMode: 'manual' }
+                ]);
+                await new Promise(r => setTimeout(r, 220));
+                await applyTrackFocusConstraints(track, [
+                    { focusMode: 'continuous', pointsOfInterest: poi },
+                    { focusMode: 'continuous' }
+                ]);
+                await new Promise(r => setTimeout(r, 350));
+            } else if (modes.includes('continuous')) {
+                await applyTrackFocusConstraints(track, [
+                    { focusMode: 'continuous', pointsOfInterest: poi },
+                    { focusMode: 'continuous' }
+                ]);
+                await new Promise(r => setTimeout(r, 350));
+            }
+
+            if (afLabel) afLabel.textContent = 'AF Locked';
+            if (afDot) afDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+
+            setTimeout(() => {
+                reticle.classList.add('hidden');
+                if (modes.includes('continuous')) {
+                    applyTrackFocusConstraints(track, [{ focusMode: 'continuous' }]);
+                }
+                if (afLabel) afLabel.textContent = 'AF Auto';
+            }, 2200);
+        }
 
         // --- Exact Traced Queen's Wood Woodland Footpath Network (39 Connected Strokes) ---
         const RAW_WOODLAND_TRAILS = [
@@ -1217,15 +1576,32 @@
                 return { coords: [startCoords, endCoords], distanceMeters: backupDist };
             }
 
-            pathCoords.unshift(startCoords);
-            pathCoords.push(endCoords);
-
-            let totalDist = 0;
-            for (let i = 0; i < pathCoords.length - 1; i++) {
-                totalDist += getDistanceMeters(pathCoords[i][0], pathCoords[i][1], pathCoords[i + 1][0], pathCoords[i + 1][1]);
+            if (getDistanceMeters(startCoords[0], startCoords[1], pathCoords[0][0], pathCoords[0][1]) > 1.5) {
+                pathCoords.unshift(startCoords);
+            }
+            const lastPt = pathCoords[pathCoords.length - 1];
+            if (getDistanceMeters(endCoords[0], endCoords[1], lastPt[0], lastPt[1]) > 1.5) {
+                pathCoords.push(endCoords);
             }
 
-            return { coords: pathCoords, distanceMeters: totalDist };
+            // Deduplicate consecutive points closer than 1.5m to prevent zero-length bearing errors
+            const cleanCoords = [pathCoords[0]];
+            for (let i = 1; i < pathCoords.length; i++) {
+                const prev = cleanCoords[cleanCoords.length - 1];
+                if (getDistanceMeters(prev[0], prev[1], pathCoords[i][0], pathCoords[i][1]) >= 1.5) {
+                    cleanCoords.push(pathCoords[i]);
+                }
+            }
+            if (cleanCoords.length < 2) {
+                cleanCoords.push(endCoords);
+            }
+
+            let totalDist = 0;
+            for (let i = 0; i < cleanCoords.length - 1; i++) {
+                totalDist += getDistanceMeters(cleanCoords[i][0], cleanCoords[i][1], cleanCoords[i + 1][0], cleanCoords[i + 1][1]);
+            }
+
+            return { coords: cleanCoords, distanceMeters: totalDist };
         }
 
         // --- Navigation & Tab Switching ---
@@ -1516,6 +1892,7 @@
         }
 
         function closeRoutePlanner() {
+            closePlannerDropdowns();
             const planner = document.getElementById('page-route-planner');
             if (planner) {
                 planner.classList.add('hidden');
@@ -1526,10 +1903,71 @@
             }
         }
 
+        function closePlannerDropdowns() {
+            const startDrop = document.getElementById('route-start-dropdown');
+            const endDrop = document.getElementById('route-end-dropdown');
+            if (startDrop) startDrop.classList.add('hidden');
+            if (endDrop) endDrop.classList.add('hidden');
+        }
+
+        function openPlannerDropdown(which) {
+            const otherDrop = document.getElementById(which === 'start' ? 'route-end-dropdown' : 'route-start-dropdown');
+            if (otherDrop) otherDrop.classList.add('hidden');
+            renderPlannerDropdown(which, '');
+        }
+
+        function handlePlannerInput(which) {
+            const input = document.getElementById(which === 'start' ? 'route-start' : 'route-end');
+            renderPlannerDropdown(which, input ? input.value : '');
+            updateRouteEstimate();
+        }
+
+        function renderPlannerDropdown(which, queryText) {
+            const dropdown = document.getElementById(which === 'start' ? 'route-start-dropdown' : 'route-end-dropdown');
+            if (!dropdown) return;
+
+            const allOptions = [
+                { name: 'Your Location', type: isUsingLiveGps ? 'Live GPS position' : 'Queenswood Road Entrance', icon: 'ph-navigation-arrow', color: 'bg-blue-600' },
+                ...QUEEN_WOOD_LOCATIONS
+            ];
+
+            const q = (queryText || '').trim().toLowerCase();
+            const isDefaultText = q === 'your location';
+            const filtered = (!q || isDefaultText)
+                ? allOptions
+                : allOptions.filter(opt => opt.name.toLowerCase().includes(q) || opt.type.toLowerCase().includes(q));
+
+            if (filtered.length === 0) {
+                dropdown.classList.add('hidden');
+                return;
+            }
+
+            dropdown.innerHTML = filtered.map(opt => `
+                <button type="button" onclick="selectPlannerOption('${which}', this.dataset.place)" data-place="${escapeHtml(opt.name)}" class="w-full px-3.5 py-2.5 flex items-center gap-2.5 hover:bg-blue-50 text-left transition-colors">
+                    <span class="h-7 w-7 rounded-full ${opt.color} text-white flex items-center justify-center shrink-0">
+                        <i class="ph-fill ${opt.icon} text-xs"></i>
+                    </span>
+                    <span class="min-w-0 flex-1">
+                        <span class="text-xs font-bold text-gray-800 block truncate">${escapeHtml(opt.name)}</span>
+                        <span class="text-[10px] text-gray-500 block truncate">${escapeHtml(opt.type)}</span>
+                    </span>
+                </button>
+            `).join('');
+            dropdown.classList.remove('hidden');
+        }
+
+        function selectPlannerOption(which, placeName) {
+            const input = document.getElementById(which === 'start' ? 'route-start' : 'route-end');
+            if (input) input.value = placeName;
+            closePlannerDropdowns();
+            updateRouteEstimate();
+        }
+
         function setStartLocation(name) {
             const startInput = document.getElementById('route-start');
             if (startInput) {
                 startInput.value = name;
+                closePlannerDropdowns();
                 updateRouteEstimate();
             }
         }
@@ -1710,7 +2148,7 @@
             }
 
             if (searchWrapper) searchWrapper.classList.add('hidden');
-            if (creditsWrapper) creditsWrapper.style.top = '112px';
+            if (creditsWrapper) creditsWrapper.classList.add('hidden');
             topbar.classList.remove('hidden');
             topbar.classList.add('flex');
         }
@@ -1734,7 +2172,10 @@
                 topbar.classList.remove('flex');
             }
             if (searchWrapper) searchWrapper.classList.remove('hidden');
-            if (creditsWrapper) creditsWrapper.style.top = '86px';
+            if (creditsWrapper) {
+                creditsWrapper.classList.remove('hidden');
+                creditsWrapper.style.top = '86px';
+            }
             if (recenterBtn) {
                 recenterBtn.classList.remove('bottom-[168px]');
                 recenterBtn.classList.add('bottom-[92px]');
@@ -1836,212 +2277,6 @@
                 recenterBtn.classList.remove('bottom-[92px]');
                 recenterBtn.classList.add('bottom-[168px]');
             }
-        }
-
-        // --- Live Autofocus Camera Viewfinder ---
-        async function startLiveCamera() {
-            const uploadBox = document.getElementById('upload-options-container');
-            const cameraBox = document.getElementById('live-camera-container');
-            const videoEl = document.getElementById('camera-stream-video');
-            const noticeEl = document.getElementById('camera-status-notice');
-            const afLabel = document.getElementById('camera-af-label');
-            const afDot = document.getElementById('camera-af-dot');
-            const reticle = document.getElementById('camera-focus-reticle');
-
-            if (noticeEl) noticeEl.classList.add('hidden');
-            if (reticle) reticle.classList.add('hidden');
-
-            if (activeCameraStream) {
-                activeCameraStream.getTracks().forEach(track => track.stop());
-                activeCameraStream = null;
-            }
-
-            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                const fallbackInput = document.getElementById('plant-camera-fallback');
-                if (fallbackInput) fallbackInput.click();
-                return;
-            }
-
-            try {
-                let stream = null;
-                const constraintAttempts = [
-                    {
-                        audio: false,
-                        video: {
-                            facingMode: { ideal: currentCameraFacing },
-                            width: { ideal: 1280 },
-                            height: { ideal: 960 },
-                            focusMode: { ideal: 'continuous' }
-                        }
-                    },
-                    {
-                        audio: false,
-                        video: { facingMode: currentCameraFacing }
-                    },
-                    {
-                        audio: false,
-                        video: true
-                    }
-                ];
-
-                let lastErr = null;
-                for (const constraints of constraintAttempts) {
-                    try {
-                        stream = await navigator.mediaDevices.getUserMedia(constraints);
-                        if (stream) break;
-                    } catch (err) {
-                        lastErr = err;
-                    }
-                }
-
-                if (!stream) {
-                    throw lastErr || new Error('Camera unavailable');
-                }
-
-                activeCameraStream = stream;
-                if (uploadBox) uploadBox.classList.add('hidden');
-                if (cameraBox) {
-                    cameraBox.classList.remove('hidden');
-                    cameraBox.classList.add('flex');
-                }
-
-                if (videoEl) {
-                    videoEl.srcObject = stream;
-                    await videoEl.play().catch(() => {});
-                }
-
-                const videoTrack = stream.getVideoTracks()[0];
-                if (videoTrack && typeof videoTrack.getCapabilities === 'function') {
-                    const caps = videoTrack.getCapabilities() || {};
-                    if (Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous')) {
-                        await videoTrack.applyConstraints({
-                            advanced: [{ focusMode: 'continuous' }]
-                        }).catch(() => {});
-                    }
-                }
-
-                if (afLabel) afLabel.textContent = 'AF Auto';
-                if (afDot) afDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
-                setCameraZoom(1);
-            } catch (err) {
-                stopLiveCamera(true);
-                if (noticeEl) {
-                    noticeEl.textContent = 'Live camera blocked or unavailable — opening your phone camera/gallery instead.';
-                    noticeEl.classList.remove('hidden');
-                }
-                const fallbackInput = document.getElementById('plant-camera-fallback');
-                if (fallbackInput) fallbackInput.click();
-            }
-        }
-
-        function stopLiveCamera(keepNotice = false) {
-            if (activeCameraStream) {
-                activeCameraStream.getTracks().forEach(track => track.stop());
-                activeCameraStream = null;
-            }
-            const videoEl = document.getElementById('camera-stream-video');
-            const cameraBox = document.getElementById('live-camera-container');
-            const uploadBox = document.getElementById('upload-options-container');
-            const noticeEl = document.getElementById('camera-status-notice');
-            const reticle = document.getElementById('camera-focus-reticle');
-
-            if (videoEl) videoEl.srcObject = null;
-            if (cameraBox) {
-                cameraBox.classList.add('hidden');
-                cameraBox.classList.remove('flex');
-            }
-            if (uploadBox) uploadBox.classList.remove('hidden');
-            if (reticle) reticle.classList.add('hidden');
-            if (!keepNotice && noticeEl) noticeEl.classList.add('hidden');
-        }
-
-        function flipLiveCamera() {
-            currentCameraFacing = currentCameraFacing === 'environment' ? 'user' : 'environment';
-            startLiveCamera();
-        }
-
-        async function setCameraZoom(zoomLevel) {
-            currentCameraZoom = zoomLevel;
-            const videoEl = document.getElementById('camera-stream-video');
-
-            document.querySelectorAll('.camera-zoom-btn').forEach(btn => {
-                const val = Number(btn.getAttribute('data-zoom'));
-                if (val === zoomLevel) {
-                    btn.className = 'camera-zoom-btn px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-gray-900 transition-colors';
-                } else {
-                    btn.className = 'camera-zoom-btn px-2 py-0.5 rounded-full text-[10px] font-bold text-white/85 hover:text-white transition-colors';
-                }
-            });
-
-            let usedHardwareZoom = false;
-            const track = activeCameraStream?.getVideoTracks()?.[0];
-            if (track && typeof track.getCapabilities === 'function') {
-                const caps = track.getCapabilities() || {};
-                if (caps.zoom && typeof caps.zoom.min === 'number' && typeof caps.zoom.max === 'number') {
-                    const targetZoom = Math.min(caps.zoom.max, Math.max(caps.zoom.min, zoomLevel));
-                    try {
-                        await track.applyConstraints({ advanced: [{ zoom: targetZoom }] });
-                        usedHardwareZoom = true;
-                    } catch (_) {
-                        usedHardwareZoom = false;
-                    }
-                }
-            }
-
-            if (videoEl) {
-                videoEl.style.transform = usedHardwareZoom ? 'scale(1)' : `scale(${zoomLevel})`;
-            }
-        }
-
-        async function handleViewfinderTap(event) {
-            if (event.target.closest('button')) return;
-
-            const box = document.getElementById('camera-viewfinder-box');
-            const reticle = document.getElementById('camera-focus-reticle');
-            const afLabel = document.getElementById('camera-af-label');
-            const afDot = document.getElementById('camera-af-dot');
-            if (!box || !reticle) return;
-
-            const rect = box.getBoundingClientRect();
-            const relX = Math.max(0.05, Math.min(0.95, (event.clientX - rect.left) / rect.width));
-            const relY = Math.max(0.05, Math.min(0.95, (event.clientY - rect.top) / rect.height));
-
-            reticle.style.left = `${relX * 100}%`;
-            reticle.style.top = `${relY * 100}%`;
-            reticle.classList.remove('hidden', 'focus-reticle-animate');
-            void reticle.offsetWidth;
-            reticle.classList.add('focus-reticle-animate');
-
-            if (afLabel) afLabel.textContent = 'Focusing...';
-            if (afDot) afDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping';
-
-            const track = activeCameraStream?.getVideoTracks()?.[0];
-            if (track && typeof track.getCapabilities === 'function') {
-                const caps = track.getCapabilities() || {};
-                const modes = Array.isArray(caps.focusMode) ? caps.focusMode : [];
-
-                if (modes.includes('single-shot')) {
-                    await track.applyConstraints({ advanced: [{ focusMode: 'single-shot' }] }).catch(() => {});
-                } else if (modes.includes('manual') && modes.includes('continuous')) {
-                    await track.applyConstraints({ advanced: [{ focusMode: 'manual' }] }).catch(() => {});
-                    await new Promise(r => setTimeout(r, 90));
-                    await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
-                }
-
-                await track.applyConstraints({
-                    advanced: [{ pointsOfInterest: [{ x: relX, y: relY }] }]
-                }).catch(() => {});
-            }
-
-            setTimeout(() => {
-                if (afLabel) afLabel.textContent = 'AF Locked';
-                if (afDot) afDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
-            }, 350);
-
-            setTimeout(() => {
-                reticle.classList.add('hidden');
-                if (afLabel) afLabel.textContent = 'AF Auto';
-            }, 1600);
         }
 
         function captureLiveCameraPhoto() {
@@ -2181,29 +2416,45 @@
             }
 
             try {
-                const response = await fetch(FORMSPREE_ENDPOINT, {
-                    method: 'POST',
-                    headers: {
-                        'Accept': 'application/json',
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({
-                        _subject: "Queen's Wood App Feedback",
-                        app: "Queen's Wood",
-                        version: APP_VERSION,
-                        rating: currentFeedbackRating > 0 ? `${currentFeedbackRating}/5` : 'Not rated',
-                        features_used: Array.from(selectedFeedbackFeatures).join(', ') || 'None selected',
-                        trail_accuracy: selectedFeedbackAccuracy || 'Not specified',
-                        comments: comments || '(No written comment)',
-                        submitted_at: new Date().toISOString()
-                    })
-                });
-
-                const resData = await response.json().catch(() => ({}));
-                if (!response.ok) {
-                    const msg = resData?.errors?.[0]?.message || 'Could not submit survey right now. Please try again.';
-                    throw new Error(msg);
+                let deliveredRemotely = false;
+                try {
+                    const response = await fetch(FORMSPREE_ENDPOINT, {
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'application/json',
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({
+                            _subject: "Queen's Wood App Feedback",
+                            app: "Queen's Wood",
+                            version: APP_VERSION,
+                            rating: currentFeedbackRating > 0 ? `${currentFeedbackRating}/5` : 'Not rated',
+                            features_used: Array.from(selectedFeedbackFeatures).join(', ') || 'None selected',
+                            trail_accuracy: selectedFeedbackAccuracy || 'Not specified',
+                            comments: comments || '(No written comment)',
+                            submitted_at: new Date().toISOString()
+                        })
+                    });
+                    deliveredRemotely = response.ok;
+                } catch (_) {
+                    deliveredRemotely = false;
                 }
+
+                // Always store feedback locally as backup if remote endpoint is offline or unconfigured
+                try {
+                    const existing = JSON.parse(safeGetStorage('qw_feedback_log', '[]'));
+                    const list = Array.isArray(existing) ? existing : [];
+                    list.unshift({
+                        version: APP_VERSION,
+                        rating: currentFeedbackRating,
+                        features: Array.from(selectedFeedbackFeatures),
+                        accuracy: selectedFeedbackAccuracy,
+                        comments,
+                        deliveredRemotely,
+                        submittedAt: new Date().toISOString()
+                    });
+                    safeSetStorage('qw_feedback_log', JSON.stringify(list));
+                } catch (_) {}
 
                 setFeedbackRating(0);
                 selectedFeedbackFeatures.clear();
@@ -2215,6 +2466,13 @@
                 const commentsEl = document.getElementById('feedback-comments');
                 if (commentsEl) commentsEl.value = '';
 
+                const deliveryNote = document.getElementById('feedback-delivery-note');
+                if (deliveryNote) {
+                    deliveryNote.textContent = deliveredRemotely
+                        ? "Your response has been sent and will help improve Queen's Wood navigation and features."
+                        : "Your feedback has been saved! Thank you for helping improve Queen's Wood navigation and features.";
+                }
+
                 const formView = document.getElementById('feedback-form-view');
                 const thanksView = document.getElementById('feedback-thanks-view');
                 if (formView) formView.classList.add('hidden');
@@ -2224,7 +2482,7 @@
                 }
             } catch (err) {
                 if (errEl) {
-                    errEl.textContent = err.message || 'Network error while sending feedback.';
+                    errEl.textContent = err.message || 'Could not save feedback right now.';
                     errEl.classList.remove('hidden');
                 }
             } finally {
@@ -2941,34 +3199,6 @@
                     canvas.height = h;
                     const ctx = canvas.getContext('2d');
                     ctx.drawImage(img, 0, 0, w, h);
-                    resolve(canvas.toDataURL('image/jpeg', 0.72));
-                };
-                img.onerror = () => resolve('');
-                img.src = dataUrl;
-            });
-        }
-
-        function compressDataUrlToJpegBlob(dataUrl) {
-            return new Promise((resolve, reject) => {
-                const img = new Image();
-                img.onload = () => {
-                    const maxSide = 1024;
-                    let w = img.width;
-                    let h = img.height;
-                    if (w > maxSide || h > maxSide) {
-                        if (w > h) {
-                            h = Math.round((h * maxSide) / w);
-                            w = maxSide;
-                        } else {
-                            w = Math.round((w * maxSide) / h);
-                            h = maxSide;
-                        }
-                    }
-                    const canvas = document.createElement('canvas');
-                    canvas.width = w;
-                    canvas.height = h;
-                    const ctx = canvas.getContext('2d');
-                    ctx.drawImage(img, 0, 0, w, h);
                     canvas.toBlob(
                         blob => (blob ? resolve(blob) : reject(new Error('Image conversion failed'))),
                         'image/jpeg',
@@ -3001,37 +3231,97 @@
             return data;
         }
 
+        async function identifyPlantWithVisionFallback(dataUrl) {
+            const base64Data = dataUrl.split(',')[1];
+            if (!base64Data) throw new Error('Invalid image data');
+
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+            const payload = {
+                contents: [{
+                    role: 'user',
+                    parts: [
+                        { text: "Identify the plant, tree, wildflower, or fungus in this photo (likely in a UK woodland such as Queen's Wood, Highgate, London). Return its common name, scientific name, botanical family, confidence percentage (0-100), and a concise 1-2 sentence woodland identification note." },
+                        { inlineData: { mimeType: 'image/jpeg', data: base64Data } }
+                    ]
+                }],
+                generationConfig: {
+                    responseMimeType: 'application/json',
+                    responseSchema: {
+                        type: 'OBJECT',
+                        properties: {
+                            commonName: { type: 'STRING' },
+                            scientificName: { type: 'STRING' },
+                            family: { type: 'STRING' },
+                            confidencePct: { type: 'NUMBER' },
+                            notes: { type: 'STRING' }
+                        },
+                        required: ['commonName', 'scientificName', 'family', 'confidencePct', 'notes']
+                    }
+                }
+            };
+
+            const res = await fetch(apiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            if (!res.ok) throw new Error('Botanical fallback unavailable');
+            const json = await res.json();
+            const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (!text) throw new Error('No identification returned');
+            return JSON.parse(text);
+        }
+
         async function identifyPlant() {
             const btn = document.getElementById('identify-btn');
             const results = document.getElementById('plant-results');
             if (!btn || !results || !selectedPlantDataUrl) return;
 
             btn.disabled = true;
-            btn.innerHTML = '<i class="ph-bold ph-spinner animate-spin"></i> Scanning with Pl@ntNet...';
+            btn.innerHTML = '<i class="ph-bold ph-spinner animate-spin"></i> Scanning Flora...';
 
             try {
                 const blob = await compressDataUrlToJpegBlob(selectedPlantDataUrl);
-                let data;
+                let scorePct = 0;
+                let sciName = '';
+                let primaryName = '';
+                let family = '';
+                let altNames = '';
+                let engineLabel = 'Pl@ntNet Flora';
+
                 try {
-                    data = await queryPlantNetProject('weurope', blob);
-                } catch (e) {
-                    if (e && (e.status === 401 || e.status === 403)) throw e;
-                    data = await queryPlantNetProject('all', blob);
-                }
+                    let data;
+                    try {
+                        data = await queryPlantNetProject('weurope', blob);
+                    } catch (e) {
+                        if (e && (e.status === 401 || e.status === 403)) throw e;
+                        data = await queryPlantNetProject('all', blob);
+                    }
 
-                const topMatch = data?.results?.[0];
-                if (!topMatch) {
-                    throw new Error('No matching plant species found. Try a clearer close-up of a leaf or flower.');
-                }
+                    const topMatch = data?.results?.[0];
+                    if (!topMatch) {
+                        throw new Error('No matching plant species found. Try a clearer close-up of a leaf or flower.');
+                    }
 
-                const scorePct = Math.round((topMatch.score || 0) * 100);
-                const sciName = topMatch.species?.scientificNameWithoutAuthor || 'Unknown species';
-                const commonNames = topMatch.species?.commonNames || [];
-                const primaryName = commonNames.length > 0 ? commonNames[0] : sciName;
-                const family = topMatch.species?.family?.scientificNameWithoutAuthor || 'Botanical specimen';
-                const altNames = commonNames.length > 1
-                    ? `Also known as: ${commonNames.slice(1, 4).join(', ')}.`
-                    : `Classified under the ${family} family.`;
+                    scorePct = Math.round((topMatch.score || 0) * 100);
+                    sciName = topMatch.species?.scientificNameWithoutAuthor || 'Unknown species';
+                    const commonNames = topMatch.species?.commonNames || [];
+                    primaryName = commonNames.length > 0 ? commonNames[0] : sciName;
+                    family = topMatch.species?.family?.scientificNameWithoutAuthor || 'Botanical specimen';
+                    altNames = commonNames.length > 1
+                        ? `Also known as: ${commonNames.slice(1, 4).join(', ')}.`
+                        : `Classified under the ${family} family.`;
+                } catch (plantNetErr) {
+                    // Automatically fall back to Gemini Vision when Pl@ntNet blocks origin/CORS or is unreachable
+                    const fallback = await identifyPlantWithVisionFallback(selectedPlantDataUrl);
+                    scorePct = Math.max(1, Math.min(99, Math.round(fallback.confidencePct || 85)));
+                    sciName = fallback.scientificName || 'Unknown species';
+                    primaryName = fallback.commonName || sciName;
+                    family = fallback.family || 'Botanical specimen';
+                    altNames = fallback.notes || `Classified under the ${family} family.`;
+                    engineLabel = 'Botanical Vision';
+                }
 
                 lastIdentifiedPlant = {
                     name: primaryName,
@@ -3043,7 +3333,7 @@
                     <div class="bg-white rounded-3xl p-5 shadow-sm border border-green-100 flex flex-col gap-3">
                         <div class="flex items-center justify-between">
                             <span class="bg-green-100 text-green-800 text-xs font-bold px-3 py-1 rounded-full">${scorePct}% Match</span>
-                            <span class="text-xs text-gray-400 font-medium">Pl@ntNet Flora</span>
+                            <span class="text-xs text-gray-400 font-medium">${escapeHtml(engineLabel)}</span>
                         </div>
                         <div>
                             <h3 class="text-lg font-bold text-gray-800">${escapeHtml(primaryName)}</h3>
@@ -3071,34 +3361,9 @@
                 `;
                 results.classList.remove('hidden');
             } catch (err) {
-                const currentOrigin = window.location.origin;
-                const isOriginError = /origin not allowed|cors/i.test(err.message || '');
-                let extraHelp = '';
-
-                if (isOriginError) {
-                    if (currentOrigin && currentOrigin !== 'null') {
-                        extraHelp = `
-                            <div class="mt-2 pt-2 border-t border-red-200/70 flex flex-col gap-1.5">
-                                <span>Add this URL to <b>Authorized websites</b> in your <a href="https://my.plantnet.org" target="_blank" rel="noopener" class="underline font-semibold">my.plantnet.org</a> API key settings:</span>
-                                <div class="flex items-center gap-1.5 bg-white/80 rounded-xl px-2.5 py-1.5 border border-red-200">
-                                    <code class="text-[11px] font-mono text-gray-800 truncate flex-1">${escapeHtml(currentOrigin)}</code>
-                                    <button type="button" onclick="copyTextFallback('${escapeHtml(currentOrigin)}', this)" class="bg-red-600 text-white px-2.5 py-1 rounded-lg text-[10px] font-bold shrink-0">Copy</button>
-                                </div>
-                            </div>
-                        `;
-                    } else {
-                        extraHelp = `
-                            <div class="mt-2 pt-2 border-t border-red-200/70">
-                                This preview runs inside a sandboxed iframe (<code class="font-mono">Origin: null</code>), which Pl@ntNet blocks. Host the file online and add that URL to <b>Authorized websites</b> at <b>my.plantnet.org</b>.
-                            </div>
-                        `;
-                    }
-                }
-
                 results.innerHTML = `
                     <div class="bg-red-50 rounded-3xl p-4 border border-red-100 text-xs text-red-800 leading-relaxed">
-                        <span class="font-bold">Pl@ntNet Error:</span> ${escapeHtml(err.message)}
-                        ${extraHelp}
+                        <span class="font-bold">Identification Error:</span> ${escapeHtml(err.message)}
                     </div>
                 `;
                 results.classList.remove('hidden');
@@ -3519,11 +3784,9 @@
                 if (wrapper && !wrapper.contains(e.target)) {
                     closeMapSearchSuggestions();
                 }
-            });
-
-            document.addEventListener('visibilitychange', () => {
-                if (document.visibilityState === 'visible') {
-                    checkForAppUpdates(false);
+                const planner = document.getElementById('page-route-planner');
+                if (planner && !planner.classList.contains('hidden') && !e.target.closest('#route-start') && !e.target.closest('#route-end') && !e.target.closest('#route-start-dropdown') && !e.target.closest('#route-end-dropdown')) {
+                    closePlannerDropdowns();
                 }
             });
         });
