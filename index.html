@@ -1,0 +1,2842 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="description" content="Explore Queen's Wood in Highgate with live trail navigation, flora identification, wildlife sightings, and woodland guides.">
+    <meta name="theme-color" content="#ffffff">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Queen's Wood">
+    <link id="apple-touch-icon-link" rel="apple-touch-icon">
+    <link id="pwa-manifest-link" rel="manifest">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2316a34a'/%3E%3Cpath d='M32 12c-9 8-14 16-14 24a14 14 0 0 0 28 0c0-8-5-16-14-24zm0 14v24' fill='none' stroke='%23ffffff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+    <title>Queen's Wood</title>
+    
+    <!-- Fonts, Icons, and Tailwind -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Leaflet Map CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #e5e7eb; }
+        .glass-card { background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(10px); }
+        .custom-map-marker { background: transparent; border: none; }
+        /* Keep map controls comfortably above bottom navigation */
+        .leaflet-bottom { bottom: 84px !important; }
+        .leaflet-right { right: 12px !important; }
+        .leaflet-popup-content { margin: 12px 14px !important; width: auto !important; }
+        .leaflet-popup-content-wrapper { box-sizing: border-box; border-radius: 16px !important; }
+        /* Hide default bottom-right attribution box so directions are never blocked */
+        .leaflet-control-attribution { display: none !important; }
+        
+        /* Hide scrollbars for native mobile app feel */
+        ::-webkit-scrollbar { width: 0px; height: 0px; background: transparent; }
+        /* Safe-area spacing when launched as a full-screen home-screen app */
+        .app-bottom-nav { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen">
+
+    <!-- Mobile Device Container -->
+    <div class="w-full h-[100dvh] sm:h-[800px] sm:w-[400px] sm:rounded-[40px] sm:border-[10px] border-gray-900 overflow-hidden relative bg-white shadow-2xl flex flex-col">
+        
+        <!-- ================= HOME TAB ================= -->
+        <section id="tab-home" class="flex-1 flex flex-col tab-content overflow-y-auto pb-24 bg-gray-50">
+            <!-- Top Header -->
+            <div class="bg-white p-6 shadow-sm rounded-b-3xl">
+                <div class="flex justify-between items-center mb-2">
+                    <div>
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Highgate • Ancient Woodland</span>
+                        <h1 class="text-2xl font-bold text-gray-800">Queen's Wood</h1>
+                    </div>
+                    <div id="weather-pill" class="bg-green-100 text-green-700 px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 shadow-sm">
+                        <i id="weather-icon" class="ph-fill ph-sun"></i>
+                        <span id="weather-temp">15°C</span>
+                    </div>
+                </div>
+                <p class="text-gray-500 text-sm">Explore 52 acres of historic coppiced woodland, wildlife ponds, and forest trails.</p>
+            </div>
+            
+            <div class="p-5 flex flex-col gap-6">
+                <!-- Quick Actions -->
+                <div class="grid grid-cols-2 gap-3.5">
+                    <div onclick="switchTab('directions')" class="bg-blue-50 p-4 rounded-3xl border border-blue-100 flex flex-col items-center justify-center gap-2 cursor-pointer shadow-sm hover:bg-blue-100 transition-colors">
+                        <div class="bg-blue-600 text-white h-10 w-10 rounded-full flex items-center justify-center shadow-md">
+                            <i class="ph-bold ph-map-trifold text-xl"></i>
+                        </div>
+                        <span class="font-semibold text-blue-900 text-sm">Trail Map</span>
+                    </div>
+                    <div onclick="switchTab('identify')" class="bg-green-50 p-4 rounded-3xl border border-green-100 flex flex-col items-center justify-center gap-2 cursor-pointer shadow-sm hover:bg-green-100 transition-colors">
+                        <div class="bg-green-600 text-white h-10 w-10 rounded-full flex items-center justify-center shadow-md">
+                            <i class="ph-bold ph-scan text-xl"></i>
+                        </div>
+                        <span class="font-semibold text-green-900 text-sm">Identify Plant</span>
+                    </div>
+                </div>
+
+                <!-- Queen's Wood Cafe (Lodge 42) Featured Card -->
+                <div class="bg-amber-50/90 rounded-3xl p-4 border border-amber-200/80 shadow-sm flex flex-col gap-3">
+                    <div class="flex items-start gap-3.5">
+                        <div class="h-12 w-12 rounded-2xl bg-amber-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                            <i class="ph-fill ph-coffee text-2xl"></i>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center justify-between gap-2">
+                                <h3 class="font-bold text-amber-950 text-sm">Queen's Wood Cafe</h3>
+                                <span class="text-[10px] font-bold bg-amber-200/80 text-amber-900 px-2 py-0.5 rounded-full">Lodge 42</span>
+                            </div>
+                            <p class="text-xs text-amber-900/80 mt-1 leading-relaxed">
+                                Community-run organic woodland cafe tucked beside the west entrance, featuring homemade cakes, seasonal lunches, and a permaculture wildlife garden.
+                            </p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 pt-1">
+                        <button type="button" onclick="focusWoodLocation(&quot;Queen's Wood Cafe&quot;)" class="flex-1 bg-white hover:bg-amber-100/60 text-amber-900 border border-amber-200 text-xs font-semibold py-2 px-3 rounded-full transition-colors flex items-center justify-center gap-1.5">
+                            <i class="ph-bold ph-map-pin"></i> View on Map
+                        </button>
+                        <button type="button" onclick="openRoutePlanner(&quot;Queen's Wood Cafe&quot;)" class="flex-1 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold py-2 px-3 rounded-full shadow-sm transition-colors flex items-center justify-center gap-1.5">
+                            <i class="ph-bold ph-navigation-arrow"></i> Directions
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Sightings Section (User Data + Live iNaturalist Community Feed) -->
+                <div>
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="text-lg font-bold text-gray-800">Woodland Sightings</h2>
+                        <button type="button" onclick="openSightingModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-1.5 rounded-full shadow-sm flex items-center gap-1 transition-colors">
+                            <i class="ph-bold ph-plus"></i> Log Sighting
+                        </button>
+                    </div>
+
+                    <!-- Sightings Source Tabs -->
+                    <div class="bg-gray-200/80 p-1 rounded-2xl flex items-center gap-1 mb-3">
+                        <button type="button" id="sightings-tab-mine" onclick="switchSightingsView('mine')" class="flex-1 py-1.5 px-3 rounded-xl text-xs font-bold bg-white text-gray-800 shadow-sm transition-all">
+                            My Sightings
+                        </button>
+                        <button type="button" id="sightings-tab-live" onclick="switchSightingsView('live')" class="flex-1 py-1.5 px-3 rounded-xl text-xs font-semibold text-gray-500 hover:text-gray-700 transition-all">
+                            Live Wood Feed
+                        </button>
+                    </div>
+
+                    <!-- User Logged Sightings List -->
+                    <div id="user-sightings-list" class="flex flex-col gap-2.5"></div>
+
+                    <!-- Live iNaturalist Community Feed -->
+                    <div id="live-sightings-container" class="hidden flex-col gap-2.5">
+                        <div id="live-sightings-list" class="flex flex-col gap-2.5"></div>
+                    </div>
+                </div>
+
+                <!-- Queen's Wood Field Guide (Trees, Plants & Animals) -->
+                <div>
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="text-lg font-bold text-gray-800">Woodland Guide</h2>
+                        <span class="text-[11px] font-semibold text-gray-400">Tap to expand</span>
+                    </div>
+
+                    <!-- Category Filter Pills -->
+                    <div class="flex items-center gap-1.5 overflow-x-auto pb-2 mb-2">
+                        <button type="button" onclick="filterWoodlandGuide('all', this)" class="guide-filter-btn bg-gray-800 text-white px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 transition-colors">All</button>
+                        <button type="button" onclick="filterWoodlandGuide('trees', this)" class="guide-filter-btn bg-white text-gray-600 border border-gray-200 px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 hover:bg-gray-100 transition-colors">Trees</button>
+                        <button type="button" onclick="filterWoodlandGuide('plants', this)" class="guide-filter-btn bg-white text-gray-600 border border-gray-200 px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 hover:bg-gray-100 transition-colors">Plants</button>
+                        <button type="button" onclick="filterWoodlandGuide('animals', this)" class="guide-filter-btn bg-white text-gray-600 border border-gray-200 px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 hover:bg-gray-100 transition-colors">Animals</button>
+                    </div>
+
+                    <div id="woodland-guide-list" class="flex flex-col gap-2.5"></div>
+                </div>
+
+                <!-- Install App Banner (Hidden automatically once installed) -->
+                <div id="home-install-banner" class="bg-emerald-50/90 p-4 rounded-3xl border border-emerald-200/80 shadow-sm flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="h-11 w-11 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                            <i class="ph-fill ph-device-mobile text-xl"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <h3 class="font-bold text-emerald-950 text-sm">Get the Phone App</h3>
+                            <p class="text-[11px] text-emerald-800/80 leading-snug mt-0.5">Add Queen's Wood to your Home Screen for one-tap trail access.</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="triggerAppInstall()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 rounded-full shadow-sm shrink-0 transition-colors">
+                        Install
+                    </button>
+                </div>
+
+                <!-- Release Feedback Survey Banner -->
+                <div class="bg-blue-50/90 p-4 rounded-3xl border border-blue-100 shadow-sm flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="h-11 w-11 rounded-2xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                            <i class="ph-fill ph-chat-teardrop-text text-xl"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <h3 class="font-bold text-blue-950 text-sm">Help Improve Queen's Wood</h3>
+                            <p class="text-[11px] text-blue-800/80 leading-snug mt-0.5">Take a quick 30-second survey after your walk.</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="openFeedbackModal()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-3.5 py-2 rounded-full shadow-sm shrink-0 transition-colors">
+                        Feedback
+                    </button>
+                </div>
+                
+                <!-- Park Notice -->
+                <div class="bg-orange-50 p-4 rounded-3xl border border-orange-100 shadow-sm">
+                    <h3 class="font-bold text-orange-900 text-sm mb-1 flex items-center gap-1.5">
+                        <i class="ph-fill ph-warning-circle text-base"></i> Woodland Care Notice
+                    </h3>
+                    <p class="text-xs text-orange-800 leading-relaxed">
+                        Please keep to marked footpaths around bluebell drifts and keep dogs on leads near Frog Pool to protect amphibians and ground-nesting birds.
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= IDENTIFY TAB ================= -->
+        <section id="tab-identify" class="hidden flex-1 flex-col tab-content overflow-y-auto pb-24 bg-gray-50">
+            <div class="bg-white p-6 shadow-sm rounded-b-3xl">
+                <h1 class="text-2xl font-bold text-gray-800">Identify Flora</h1>
+                <p class="text-gray-500 text-sm mt-1">Snap or upload a plant photo powered by Pl@ntNet.</p>
+            </div>
+            
+            <div class="p-6 flex flex-col gap-5">
+                <!-- Upload Area -->
+                <label for="plant-upload" class="border-2 border-dashed border-blue-300 rounded-3xl p-8 flex flex-col items-center justify-center bg-blue-50/50 cursor-pointer hover:bg-blue-50 transition-colors">
+                    <div class="h-16 w-16 bg-white rounded-full flex items-center justify-center shadow-sm text-blue-500 mb-4">
+                        <i class="ph-bold ph-camera text-3xl"></i>
+                    </div>
+                    <span class="font-semibold text-gray-700">Tap to snap a photo</span>
+                    <span class="text-xs text-gray-500 mt-1">or choose from gallery</span>
+                    <input type="file" id="plant-upload" accept="image/*" class="hidden" onchange="handlePlantUpload(event)">
+                </label>
+
+                <!-- Image Preview (Hidden by default) -->
+                <div id="image-preview-container" class="hidden flex-col gap-4">
+                    <div class="relative w-full h-64 rounded-2xl overflow-hidden shadow-md bg-gray-100">
+                        <img id="image-preview" src="" alt="Plant Preview" class="w-full h-full object-cover">
+                        <button type="button" onclick="resetUpload()" class="absolute top-3 right-3 bg-black/60 backdrop-blur-md text-white h-8 w-8 rounded-full flex items-center justify-center hover:bg-black/80 transition-colors">
+                            <i class="ph-bold ph-x"></i>
+                        </button>
+                    </div>
+                    <button type="button" id="identify-btn" onclick="identifyPlant()" class="w-full bg-blue-600 text-white font-bold py-4 rounded-2xl shadow-lg hover:bg-blue-700 transition-colors flex items-center justify-center gap-2">
+                        <i class="ph-bold ph-scan"></i> Identify Plant
+                    </button>
+                </div>
+
+                <!-- Results Area (Hidden by default) -->
+                <div id="plant-results" class="hidden"></div>
+            </div>
+        </section>
+
+        <!-- ================= DIRECTIONS / MAP TAB ================= -->
+        <section id="tab-directions" class="hidden flex-1 h-full flex-col tab-content relative">
+            <!-- Search Bar & Suggested Places Dropdown Wrapper -->
+            <div id="map-search-wrapper" class="absolute top-6 left-4 right-4 z-[1005] flex flex-col gap-2">
+                <div class="glass-card rounded-full p-2 shadow-lg flex items-center gap-2 border border-white">
+                    <input type="text" id="map-search-input" onfocus="openMapSearchSuggestions()" oninput="handleMapSearchInput()" onkeydown="if(event.key==='Enter'){ closeMapSearchSuggestions(); searchWoodLocation(); } else if(event.key==='Escape'){ closeMapSearchSuggestions(); }" placeholder="Search places in Queen's Wood..." autocomplete="off" class="bg-transparent flex-1 px-4 py-2 outline-none text-base sm:text-sm font-medium text-gray-800 min-w-0">
+                    <button type="button" id="map-search-clear" onclick="clearMapSearch()" class="hidden text-gray-400 hover:text-gray-600 h-8 w-8 rounded-full flex items-center justify-center shrink-0">
+                        <i class="ph-bold ph-x text-sm"></i>
+                    </button>
+                    <button type="button" onclick="closeMapSearchSuggestions(); searchWoodLocation()" class="bg-blue-600 text-white rounded-full h-10 w-10 flex items-center justify-center shadow-sm shrink-0 hover:bg-blue-700 transition-colors">
+                        <i class="ph-bold ph-magnifying-glass"></i>
+                    </button>
+                </div>
+
+                <!-- Suggested Places Dropdown -->
+                <div id="map-search-suggestions" class="hidden glass-card rounded-3xl shadow-xl border border-white overflow-hidden flex-col">
+                    <div class="px-4 pt-3 pb-1.5 flex items-center justify-between border-b border-gray-100/80">
+                        <span id="map-suggestions-heading" class="text-[11px] font-bold uppercase tracking-wider text-gray-400">Suggested Places</span>
+                        <button type="button" onclick="closeMapSearchSuggestions()" class="text-[11px] font-semibold text-gray-400 hover:text-gray-600">Close</button>
+                    </div>
+                    <div id="map-suggestions-list" class="max-h-64 overflow-y-auto divide-y divide-gray-100/80"></div>
+                </div>
+            </div>
+
+            <!-- Map Search Feedback Toast -->
+            <div id="map-search-toast" class="hidden absolute top-[126px] left-1/2 -translate-x-1/2 z-[1001] bg-gray-900/90 text-white text-[11px] font-medium px-3.5 py-1.5 rounded-full shadow-md whitespace-nowrap"></div>
+
+            <!-- Top-Left Map Credits Control (Default Topographic Map only) -->
+            <div class="absolute top-[86px] left-4 z-[1000] flex items-center gap-2">
+                <button type="button" id="credits-toggle-btn" onclick="toggleMapCredits()" class="glass-card px-3 py-1.5 rounded-full shadow-md border border-white text-[11px] font-semibold text-gray-700 hover:bg-white transition-colors flex items-center gap-1.5" title="Map Credits">
+                    <i class="ph-bold ph-info text-blue-600"></i>
+                    <span>Credits</span>
+                </button>
+            </div>
+
+            <!-- Collapsible Map Credits Popover (Top-left, away from bottom directions banner) -->
+            <div id="map-credits-popover" class="hidden absolute top-[126px] left-4 right-4 z-[1002] glass-card rounded-2xl p-3.5 shadow-xl border border-white text-[11px] text-gray-600 leading-relaxed">
+                <div class="flex items-center justify-between mb-1">
+                    <span class="font-bold text-gray-800">Map &amp; Trail Data Credits</span>
+                    <button type="button" onclick="toggleMapCredits()" class="text-gray-400 hover:text-gray-700 p-1">
+                        <i class="ph-bold ph-x"></i>
+                    </button>
+                </div>
+                <p>Topographic Basemap: Tiles &copy; Esri — Esri, DeLorme, NAVTEQ, TomTom, Intermap, USGS, FAO, NPS, NRCAN, GeoBase, Kadaster NL, Ordnance Survey, &amp; GIS User Community.</p>
+            </div>
+
+            <!-- Recenter Floating Button (Bottom-Right above Nav/Banner) -->
+            <button type="button" id="map-recenter-btn" onclick="recenterOnUser()" title="Center on Your Location" class="absolute bottom-[92px] right-4 z-[1000] glass-card h-11 w-11 rounded-full shadow-lg border border-white text-blue-600 hover:bg-white flex items-center justify-center transition-all">
+                <i class="ph-bold ph-crosshair text-xl"></i>
+            </button>
+
+            <!-- Active Route Summary Banner (Shown when navigating) -->
+            <div id="active-route-banner" class="hidden absolute bottom-[88px] left-4 right-4 z-[1001] glass-card rounded-2xl p-3.5 shadow-xl border border-white flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <div class="h-10 w-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                        <i id="active-route-icon" class="ph-bold ph-person-simple-walk text-xl"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <p id="active-route-title" class="text-xs font-bold text-gray-800 truncate">Woodland Trail Route</p>
+                        <p id="active-route-meta" class="text-[11px] font-semibold text-blue-700">6 min • 420 m via forest paths</p>
+                    </div>
+                </div>
+                <button type="button" onclick="clearActiveRoute()" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 transition-colors">
+                    End
+                </button>
+            </div>
+            
+            <!-- Map Container -->
+            <div id="directions-map" class="flex-1 w-full bg-gray-200"></div>
+        </section>
+
+        <!-- ================= ROUTE PLANNER PAGE (Overlay) ================= -->
+        <section id="page-route-planner" class="hidden absolute inset-0 z-[2000] bg-gray-50 flex-col">
+            <div class="bg-white rounded-b-3xl shadow-sm p-5 pt-8 flex flex-col gap-4 border-b border-gray-200">
+                <button type="button" onclick="closeRoutePlanner()" class="flex items-center gap-2 text-gray-800 bg-gray-100 w-fit px-4 py-2 rounded-full text-sm font-medium hover:bg-gray-200 transition-colors">
+                    <i class="ph-bold ph-arrow-left"></i> Back to Map
+                </button>
+                
+                <div class="flex items-center gap-2.5 mt-1">
+                    <div class="flex flex-col items-center justify-center py-2 w-6">
+                        <div class="w-3.5 h-3.5 rounded-full border-[3px] border-blue-500 bg-white"></div>
+                        <div class="w-0.5 h-8 bg-gray-300 my-1 border-dashed border-l-[3px] border-gray-300"></div>
+                        <div class="w-4 h-4 flex items-center justify-center text-red-500"><i class="ph-fill ph-map-pin text-xl"></i></div>
+                    </div>
+                    <div class="flex flex-col gap-2.5 flex-1">
+                        <input type="text" id="route-start" list="wood-locations-list" value="Your Location" oninput="updateRouteEstimate()" onchange="updateRouteEstimate()" placeholder="Choose start location..." class="bg-gray-100 rounded-xl px-4 py-3 outline-none text-base sm:text-sm font-medium w-full">
+                        <input type="text" id="route-end" list="wood-locations-list" oninput="updateRouteEstimate()" onchange="updateRouteEstimate()" placeholder="Destination..." class="bg-gray-100 rounded-xl px-4 py-3 outline-none text-base sm:text-sm font-medium w-full">
+                        <datalist id="wood-locations-list">
+                            <option value="Your Location">
+                            <option value="Queenswood Road Entrance">
+                            <option value="Muswell Hill Road Entrance">
+                            <option value="Wood Vale Entrance">
+                            <option value="Connaught Gardens Entrance">
+                            <option value="Queen's Wood Cafe">
+                            <option value="Frog Pool">
+                        </datalist>
+                    </div>
+                    <button type="button" onclick="swapRouteLocations()" title="Swap start and destination" class="h-10 w-10 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-700 flex items-center justify-center shrink-0 transition-colors">
+                        <i class="ph-bold ph-arrows-down-up text-base"></i>
+                    </button>
+                </div>
+
+                <!-- Quick Start Location Chips -->
+                <div class="flex gap-1.5 overflow-x-auto pb-1">
+                    <button type="button" onclick="setStartLocation('Your Location')" class="shrink-0 bg-blue-50 text-blue-700 border border-blue-200 px-2.5 py-1 rounded-full text-[11px] font-semibold">Your Location</button>
+                    <button type="button" onclick="setStartLocation(&quot;Queen's Wood Cafe&quot;)" class="shrink-0 bg-gray-100 text-gray-700 px-2.5 py-1 rounded-full text-[11px] font-medium hover:bg-gray-200">Cafe</button>
+                    <button type="button" onclick="setStartLocation('Frog Pool')" class="shrink-0 bg-gray-100 text-gray-700 px-2.5 py-1 rounded-full text-[11px] font-medium hover:bg-gray-200">Frog Pool</button>
+                    <button type="button" onclick="setStartLocation('Wood Vale Entrance')" class="shrink-0 bg-gray-100 text-gray-700 px-2.5 py-1 rounded-full text-[11px] font-medium hover:bg-gray-200">Wood Vale</button>
+                </div>
+            </div>
+
+            <!-- Interactive Travel Mode Selector -->
+            <div class="flex justify-around bg-white mt-4 py-3 px-2 shadow-sm border border-gray-200 mx-4 rounded-2xl">
+                <button type="button" id="mode-btn-walk" onclick="setTravelMode('walk')" class="flex flex-col items-center text-blue-600 transition-colors">
+                    <div id="mode-icon-walk" class="bg-blue-100 p-2 rounded-full mb-1"><i class="ph-fill ph-person-simple-walk text-xl"></i></div>
+                    <span id="route-mode-walk-time" class="text-[10px] font-bold">8 min</span>
+                </button>
+                <button type="button" id="mode-btn-bike" onclick="setTravelMode('bike')" class="flex flex-col items-center text-gray-400 hover:text-gray-600 transition-colors">
+                    <div id="mode-icon-bike" class="p-2 rounded-full mb-1"><i class="ph-fill ph-bicycle text-xl"></i></div>
+                    <span id="route-mode-bike-time" class="text-[10px] font-medium">3 min</span>
+                </button>
+                <div class="flex flex-col items-center text-gray-300 cursor-not-allowed" title="No vehicles inside Queen's Wood">
+                    <div class="p-2 rounded-full mb-1"><i class="ph-fill ph-car text-xl"></i></div>
+                    <span class="text-[10px] font-medium">--</span>
+                </div>
+            </div>
+
+            <div class="p-4 flex-1 flex flex-col gap-4">
+                <div class="bg-white rounded-3xl p-5 shadow-sm border border-gray-200 flex items-center justify-between">
+                    <div>
+                        <span id="route-duration-label" class="text-2xl font-bold text-green-600">8 min</span>
+                        <p id="route-distance-label" class="text-sm text-gray-500 font-medium">Woodland footpath route</p>
+                    </div>
+                    <button type="button" onclick="startNavigation()" class="bg-blue-600 text-white px-5 py-3 rounded-full text-sm font-bold shadow-md flex items-center gap-2 hover:bg-blue-700 transition-colors">
+                        <i class="ph-bold ph-navigation-arrow"></i> Start
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= LOG SIGHTING MODAL (Overlay) ================= -->
+        <div id="sighting-modal" onclick="if(event.target===this) closeSightingModal()" class="hidden absolute inset-0 z-[2100] bg-black/50 backdrop-blur-sm items-end sm:items-center justify-center p-4">
+            <div class="bg-white w-full rounded-3xl p-5 shadow-2xl flex flex-col gap-4">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-lg font-bold text-gray-800">Log Woodland Sighting</h3>
+                    <button type="button" onclick="closeSightingModal()" class="h-8 w-8 rounded-full bg-gray-100 text-gray-600 flex items-center justify-center hover:bg-gray-200">
+                        <i class="ph-bold ph-x"></i>
+                    </button>
+                </div>
+
+                <div class="flex flex-col gap-3">
+                    <div>
+                        <label class="text-xs font-semibold text-gray-600 block mb-1">Category</label>
+                        <select id="sighting-category" class="w-full bg-gray-100 rounded-xl px-3.5 py-2.5 text-base sm:text-sm font-medium text-gray-800 outline-none">
+                            <option value="bird">Bird</option>
+                            <option value="insect">Insect / Beetle</option>
+                            <option value="mammal">Mammal / Amphibian</option>
+                            <option value="plant">Wildflower / Plant</option>
+                            <option value="tree">Tree / Fungi</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="text-xs font-semibold text-gray-600 block mb-1">Species or Common Name</label>
+                        <input type="text" id="sighting-name" placeholder="e.g., Tawny Owl, Stag Beetle, Bluebell..." class="w-full bg-gray-100 rounded-xl px-3.5 py-2.5 text-base sm:text-sm font-medium text-gray-800 outline-none">
+                    </div>
+
+                    <div>
+                        <label class="text-xs font-semibold text-gray-600 block mb-1">Nearest Landmark</label>
+                        <select id="sighting-location" class="w-full bg-gray-100 rounded-xl px-3.5 py-2.5 text-base sm:text-sm font-medium text-gray-800 outline-none">
+                            <option value="Frog Pool">Frog Pool</option>
+                            <option value="Queen's Wood Cafe">Queen's Wood Cafe</option>
+                            <option value="Queenswood Road Entrance">Queenswood Road Entrance</option>
+                            <option value="Muswell Hill Road Entrance">Muswell Hill Road Entrance</option>
+                            <option value="Wood Vale Entrance">Wood Vale Entrance</option>
+                            <option value="Connaught Gardens Entrance">Connaught Gardens Entrance</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="text-xs font-semibold text-gray-600 block mb-1">Field Notes (Optional)</label>
+                        <input type="text" id="sighting-notes" placeholder="e.g., Perched in ancient hornbeam..." class="w-full bg-gray-100 rounded-xl px-3.5 py-2.5 text-base sm:text-sm font-medium text-gray-800 outline-none">
+                    </div>
+                </div>
+
+                <p id="sighting-form-error" class="hidden text-xs font-semibold text-red-600">Please enter a species or name for your sighting.</p>
+
+                <button type="button" onclick="submitUserSighting()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3.5 rounded-2xl shadow-md transition-colors">
+                    Save Sighting
+                </button>
+            </div>
+        </div>
+
+        <!-- ================= RELEASE FEEDBACK SURVEY MODAL ================= -->
+        <div id="feedback-modal" onclick="if(event.target===this) closeFeedbackModal()" class="hidden absolute inset-0 z-[2150] bg-black/50 backdrop-blur-sm items-end sm:items-center justify-center p-4">
+            <div class="bg-white w-full max-h-[90%] overflow-y-auto rounded-3xl p-5 shadow-2xl flex flex-col gap-4">
+                <!-- Survey Form View -->
+                <div id="feedback-form-view" class="flex flex-col gap-4">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-blue-600">Queen's Wood Beta</span>
+                            <h3 class="text-lg font-bold text-gray-800">App Feedback Survey</h3>
+                        </div>
+                        <button type="button" onclick="closeFeedbackModal()" class="h-8 w-8 rounded-full bg-gray-100 text-gray-600 flex items-center justify-center hover:bg-gray-200 shrink-0">
+                            <i class="ph-bold ph-x"></i>
+                        </button>
+                    </div>
+
+                    <!-- Q1: Star Rating -->
+                    <div class="bg-gray-50 rounded-2xl p-3.5 border border-gray-100 flex flex-col items-center gap-2">
+                        <span class="text-xs font-semibold text-gray-700">1. How was your experience using Queen's Wood?</span>
+                        <div id="feedback-star-row" class="flex items-center gap-2">
+                            <button type="button" onclick="setFeedbackRating(1)" data-star="1" class="feedback-star-btn text-2xl text-gray-300 hover:scale-110 transition-transform"><i class="ph-fill ph-star"></i></button>
+                            <button type="button" onclick="setFeedbackRating(2)" data-star="2" class="feedback-star-btn text-2xl text-gray-300 hover:scale-110 transition-transform"><i class="ph-fill ph-star"></i></button>
+                            <button type="button" onclick="setFeedbackRating(3)" data-star="3" class="feedback-star-btn text-2xl text-gray-300 hover:scale-110 transition-transform"><i class="ph-fill ph-star"></i></button>
+                            <button type="button" onclick="setFeedbackRating(4)" data-star="4" class="feedback-star-btn text-2xl text-gray-300 hover:scale-110 transition-transform"><i class="ph-fill ph-star"></i></button>
+                            <button type="button" onclick="setFeedbackRating(5)" data-star="5" class="feedback-star-btn text-2xl text-gray-300 hover:scale-110 transition-transform"><i class="ph-fill ph-star"></i></button>
+                        </div>
+                        <span id="feedback-rating-label" class="text-[11px] font-semibold text-gray-400">Tap a star to rate</span>
+                    </div>
+
+                    <!-- Q2: Features Used -->
+                    <div>
+                        <label class="text-xs font-semibold text-gray-700 block mb-1.5">2. Which features did you try? <span class="text-gray-400 font-normal">(Pick any)</span></label>
+                        <div id="feedback-features-group" class="flex flex-wrap gap-1.5">
+                            <button type="button" onclick="toggleFeedbackFeature(this)" data-feature="Trail Map" class="feedback-feature-chip bg-gray-100 text-gray-700 px-3 py-1.5 rounded-full text-xs font-medium transition-colors">Trail Map</button>
+                            <button type="button" onclick="toggleFeedbackFeature(this)" data-feature="Route Directions" class="feedback-feature-chip bg-gray-100 text-gray-700 px-3 py-1.5 rounded-full text-xs font-medium transition-colors">Route Directions</button>
+                            <button type="button" onclick="toggleFeedbackFeature(this)" data-feature="Plant Identifier" class="feedback-feature-chip bg-gray-100 text-gray-700 px-3 py-1.5 rounded-full text-xs font-medium transition-colors">Plant Identifier</button>
+                            <button type="button" onclick="toggleFeedbackFeature(this)" data-feature="Woodland Guide" class="feedback-feature-chip bg-gray-100 text-gray-700 px-3 py-1.5 rounded-full text-xs font-medium transition-colors">Woodland Guide</button>
+                            <button type="button" onclick="toggleFeedbackFeature(this)" data-feature="Sightings Log" class="feedback-feature-chip bg-gray-100 text-gray-700 px-3 py-1.5 rounded-full text-xs font-medium transition-colors">Sightings Log</button>
+                            <button type="button" onclick="toggleFeedbackFeature(this)" data-feature="Cafe Info" class="feedback-feature-chip bg-gray-100 text-gray-700 px-3 py-1.5 rounded-full text-xs font-medium transition-colors">Cafe Info</button>
+                        </div>
+                    </div>
+
+                    <!-- Q3: Trail & GPS Accuracy -->
+                    <div>
+                        <label class="text-xs font-semibold text-gray-700 block mb-1.5">3. How accurate were the paths &amp; map pins?</label>
+                        <div id="feedback-accuracy-group" class="grid grid-cols-2 gap-1.5">
+                            <button type="button" onclick="setFeedbackAccuracy(this, 'Spot on')" class="feedback-acc-btn bg-gray-100 text-gray-700 px-3 py-2 rounded-xl text-xs font-medium text-center transition-colors">Spot on</button>
+                            <button type="button" onclick="setFeedbackAccuracy(this, 'Mostly accurate')" class="feedback-acc-btn bg-gray-100 text-gray-700 px-3 py-2 rounded-xl text-xs font-medium text-center transition-colors">Mostly accurate</button>
+                            <button type="button" onclick="setFeedbackAccuracy(this, 'Needs improvement')" class="feedback-acc-btn bg-gray-100 text-gray-700 px-3 py-2 rounded-xl text-xs font-medium text-center transition-colors">Needs work</button>
+                            <button type="button" onclick="setFeedbackAccuracy(this, 'Not in park yet')" class="feedback-acc-btn bg-gray-100 text-gray-700 px-3 py-2 rounded-xl text-xs font-medium text-center transition-colors">Not in park yet</button>
+                        </div>
+                    </div>
+
+                    <!-- Q4: Open Suggestions / Bugs -->
+                    <div>
+                        <label class="text-xs font-semibold text-gray-700 block mb-1">4. Ideas, missing trails, or bugs to fix?</label>
+                        <textarea id="feedback-comments" rows="3" placeholder="e.g., Add Highgate Wood paths, offline trail mode, bird call audio, or report a bug..." class="w-full bg-gray-100 rounded-2xl px-3.5 py-2.5 text-base sm:text-xs font-medium text-gray-800 outline-none resize-none"></textarea>
+                    </div>
+
+                    <p id="feedback-error" class="hidden text-xs font-semibold text-red-600"></p>
+
+                    <button type="button" id="feedback-submit-btn" onclick="submitFeedbackSurvey()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3.5 rounded-2xl shadow-md transition-colors">
+                        Submit Feedback
+                    </button>
+                </div>
+
+                <!-- Thank-You Confirmation View -->
+                <div id="feedback-thanks-view" class="hidden flex-col items-center text-center gap-3 py-3">
+                    <div class="h-14 w-14 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center shadow-sm">
+                        <i class="ph-fill ph-check-circle text-3xl"></i>
+                    </div>
+                    <div>
+                        <h4 class="text-lg font-bold text-gray-800">Thank you for your feedback!</h4>
+                        <p id="feedback-delivery-note" class="text-xs text-gray-500 mt-1 leading-relaxed">
+                            Your response has been sent and will help improve Queen's Wood navigation and features.
+                        </p>
+                    </div>
+                    <button type="button" onclick="closeFeedbackModal()" class="w-full mt-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold py-3 rounded-2xl transition-colors">
+                        Back to App
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- ================= INSTALL APP GUIDE MODAL ================= -->
+        <div id="install-guide-modal" onclick="if(event.target===this) closeInstallGuideModal()" class="hidden absolute inset-0 z-[2160] bg-black/50 backdrop-blur-sm items-end sm:items-center justify-center p-4">
+            <div class="bg-white w-full rounded-3xl p-5 shadow-2xl flex flex-col gap-4">
+                <div class="flex items-start justify-between gap-2">
+                    <div class="flex items-center gap-3">
+                        <div class="h-11 w-11 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                            <i class="ph-fill ph-tree text-2xl"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-base font-bold text-gray-800">Install Queen's Wood</h3>
+                            <p class="text-[11px] text-gray-500">Runs full-screen from your Home Screen</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="closeInstallGuideModal()" class="h-8 w-8 rounded-full bg-gray-100 text-gray-600 flex items-center justify-center hover:bg-gray-200 shrink-0">
+                        <i class="ph-bold ph-x"></i>
+                    </button>
+                </div>
+
+                <div class="bg-gray-50 rounded-2xl p-3.5 border border-gray-100 flex flex-col gap-2 text-xs text-gray-700">
+                    <div class="font-bold text-gray-900 flex items-center gap-1.5">
+                        <i class="ph-fill ph-apple-logo text-base"></i> iPhone / iPad (Safari)
+                    </div>
+                    <p class="leading-relaxed text-gray-600">
+                        1. Tap the <strong>Share</strong> button <i class="ph-bold ph-export inline text-blue-600"></i> at the bottom of Safari.<br>
+                        2. Scroll down and tap <strong>Add to Home Screen</strong>.<br>
+                        3. Tap <strong>Add</strong> in the top-right corner.
+                    </p>
+                </div>
+
+                <div class="bg-gray-50 rounded-2xl p-3.5 border border-gray-100 flex flex-col gap-2 text-xs text-gray-700">
+                    <div class="font-bold text-gray-900 flex items-center gap-1.5">
+                        <i class="ph-fill ph-android-logo text-base text-emerald-600"></i> Android (Chrome)
+                    </div>
+                    <p class="leading-relaxed text-gray-600">
+                        1. Tap the <strong>Menu</strong> icon (<i class="ph-bold ph-dots-three-vertical inline"></i>) in the top-right.<br>
+                        2. Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.
+                    </p>
+                </div>
+
+                <button type="button" onclick="closeInstallGuideModal()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold py-3 rounded-2xl transition-colors">
+                    Got It
+                </button>
+            </div>
+        </div>
+
+        <!-- ================= SETTINGS TAB ================= -->
+        <section id="tab-settings" class="hidden flex-1 flex-col tab-content overflow-y-auto pb-24 bg-gray-50 p-6 gap-5">
+            <h2 class="text-2xl font-bold text-gray-800">Settings</h2>
+
+            <!-- Install on Phone Card -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex flex-col gap-3">
+                <div class="flex items-center justify-between">
+                    <span class="font-bold text-gray-800 text-sm">Install App on Phone</span>
+                    <span id="app-install-badge" class="text-[10px] font-bold bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full">Ready</span>
+                </div>
+                <p id="app-install-desc" class="text-[11px] text-gray-500 leading-relaxed">
+                    Add Queen's Wood to your Home Screen to launch it full-screen like a native app without a browser bar.
+                </p>
+                <button type="button" id="settings-install-btn" onclick="triggerAppInstall()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold py-2.5 px-3 rounded-full transition-colors flex items-center justify-center gap-1.5">
+                    <i class="ph-bold ph-download-simple"></i> Add to Home Screen
+                </button>
+            </div>
+
+            <!-- App Preferences -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex flex-col gap-4">
+                <div class="flex justify-between items-center gap-3">
+                    <div>
+                        <span class="font-medium text-gray-700 text-sm block">Location Services</span>
+                        <span id="gps-status-label" class="text-[11px] text-gray-400">Requesting real-time GPS...</span>
+                    </div>
+                    <button type="button" id="location-services-toggle" onclick="toggleLocationServices(this)" data-enabled="true" class="w-10 h-6 bg-blue-600 rounded-full relative transition-colors shrink-0">
+                        <div class="switch-knob absolute right-1 top-1 bg-white w-4 h-4 rounded-full shadow-sm transition-all"></div>
+                    </button>
+                </div>
+                <hr class="border-gray-100">
+                <div class="flex justify-between items-center">
+                    <span class="font-medium text-gray-700 text-sm">Woodland Trail Overlay</span>
+                    <button type="button" onclick="toggleTrailOverlayVisibility(this)" data-enabled="true" class="w-10 h-6 bg-blue-600 rounded-full relative transition-colors">
+                        <div class="switch-knob absolute right-1 top-1 bg-white w-4 h-4 rounded-full shadow-sm transition-all"></div>
+                    </button>
+                </div>
+                <hr class="border-gray-100">
+                <div class="flex justify-between items-center">
+                    <span class="font-medium text-gray-700 text-sm">Push Notifications</span>
+                    <button type="button" onclick="toggleSettingSwitch(this)" data-enabled="false" class="w-10 h-6 bg-gray-300 rounded-full relative transition-colors">
+                        <div class="switch-knob absolute left-1 top-1 bg-white w-4 h-4 rounded-full shadow-sm transition-all"></div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- App Feedback Survey -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex flex-col gap-3">
+                <div class="flex items-center justify-between">
+                    <span class="font-bold text-gray-800 text-sm">App Feedback</span>
+                    <span class="text-[10px] font-bold bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">30 sec</span>
+                </div>
+                <p class="text-[11px] text-gray-500 leading-relaxed">
+                    Have a suggestion or spotted a trail issue? Share quick feedback to help improve Queen's Wood.
+                </p>
+                <button type="button" onclick="openFeedbackModal()" class="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold py-2.5 px-3 rounded-full transition-colors">
+                    Open Feedback Survey
+                </button>
+            </div>
+
+            <!-- Pl@ntNet API Configuration -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex flex-col gap-3">
+                <div class="flex items-center justify-between">
+                    <span class="font-bold text-gray-800 text-sm">Pl@ntNet Botanical API Key</span>
+                    <span class="text-[10px] font-bold bg-green-100 text-green-700 px-2 py-0.5 rounded-full">Active</span>
+                </div>
+                <input type="text" id="plantnet-key-input" value="2b10AwWzsi1yxZmzJmtsTaJ8iu" class="w-full bg-gray-100 rounded-xl px-3 py-2 text-xs font-mono text-gray-700 outline-none">
+                <div class="flex items-center justify-between gap-2">
+                    <span id="plantnet-save-status" class="text-[11px] text-gray-400">Configured for European &amp; UK flora</span>
+                    <button type="button" onclick="savePlantNetApiKey()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-3.5 py-1.5 rounded-full transition-colors">
+                        Save Key
+                    </button>
+                </div>
+            </div>
+
+            <!-- CARTO API Key Configuration -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex flex-col gap-3">
+                <div class="flex items-center justify-between">
+                    <span class="font-bold text-gray-800 text-sm">CARTO API Key</span>
+                    <span class="text-[10px] font-bold bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">Stored</span>
+                </div>
+                <input type="text" id="carto-key-input" value="cb1_5arr_1_a69c0835649c763d497668d0" class="w-full bg-gray-100 rounded-xl px-3 py-2 text-xs font-mono text-gray-700 outline-none">
+                <div class="flex items-center justify-between gap-2">
+                    <button type="button" onclick="restoreDefaultCartoKey()" class="text-[11px] font-semibold text-gray-500 hover:text-gray-700">
+                        Restore Default
+                    </button>
+                    <div class="flex items-center gap-2">
+                        <span id="carto-save-status" class="text-[11px] text-emerald-600 font-semibold hidden">Saved!</span>
+                        <button type="button" onclick="saveCartoApiKey()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-3.5 py-1.5 rounded-full transition-colors">
+                            Save Key
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Map & Data Credits -->
+            <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex flex-col gap-1.5 text-xs text-gray-500 leading-relaxed">
+                <span class="font-bold text-gray-800 text-sm">Map &amp; Data Credits</span>
+                <p>Topographic Basemap: Tiles &copy; Esri — Esri, DeLorme, NAVTEQ, TomTom, Intermap, USGS, FAO, NPS, NRCAN, GeoBase, Kadaster NL, Ordnance Survey.</p>
+                <p>Flora Identification: Pl@ntNet API • Community Sightings: iNaturalist • Weather: Open-Meteo.</p>
+            </div>
+        </section>
+
+        <!-- ================= BOTTOM NAVIGATION ================= -->
+        <nav class="app-bottom-nav absolute bottom-0 w-full bg-white/95 backdrop-blur-md border-t border-gray-200 flex justify-around px-2 py-3.5 sm:pb-3.5 z-[1500]">
+            <button type="button" onclick="switchTab('home')" id="nav-home" class="nav-btn flex flex-col items-center gap-1 text-blue-600 w-1/4 transition-colors">
+                <i class="ph-fill ph-house text-2xl"></i>
+                <span class="text-[10px] font-semibold">Home</span>
+            </button>
+            <button type="button" onclick="switchTab('identify')" id="nav-identify" class="nav-btn flex flex-col items-center gap-1 text-gray-400 w-1/4 transition-colors">
+                <i class="ph-fill ph-camera text-2xl"></i>
+                <span class="text-[10px] font-semibold">Identify</span>
+            </button>
+            <button type="button" onclick="switchTab('directions')" id="nav-directions" class="nav-btn flex flex-col items-center gap-1 text-gray-400 w-1/4 transition-colors">
+                <i class="ph-fill ph-map-trifold text-2xl"></i>
+                <span class="text-[10px] font-semibold">Map</span>
+            </button>
+            <button type="button" onclick="switchTab('settings')" id="nav-settings" class="nav-btn flex flex-col items-center gap-1 text-gray-400 w-1/4 transition-colors">
+                <i class="ph-fill ph-gear text-2xl"></i>
+                <span class="text-[10px] font-semibold">Settings</span>
+            </button>
+        </nav>
+
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <script>
+        // --- Safe Storage & HTML Helpers ---
+        const memoryStorage = {};
+        function safeGetStorage(key, fallback) {
+            try {
+                const val = window.localStorage.getItem(key);
+                return val !== null ? val : fallback;
+            } catch (e) {
+                return Object.prototype.hasOwnProperty.call(memoryStorage, key) ? memoryStorage[key] : fallback;
+            }
+        }
+        function safeSetStorage(key, value) {
+            memoryStorage[key] = value;
+            try {
+                window.localStorage.setItem(key, value);
+            } catch (e) {
+                // Ignore sandboxed storage restrictions
+            }
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // --- API Keys & Survey Webhook ---
+        // --- API Keys & Hardwired Survey Endpoint ---
+        const DEFAULT_PLANTNET_KEY = '2b10AwWzsi1yxZmzJmtsTaJ8iu';
+        const DEFAULT_CARTO_KEY = 'cb1_5arr_1_a69c0835649c763d497668d0';
+        const FORMSPREE_ENDPOINT = 'https://formspree.io/f/xyewqpwd';
+        let plantNetApiKey = safeGetStorage('qw_plantnet_key', DEFAULT_PLANTNET_KEY);
+        let cartoApiKey = safeGetStorage('qw_carto_key', DEFAULT_CARTO_KEY);
+
+        // --- Map & Location State ---
+        let directionsMap = null;
+        let topoTileLayer = null;
+        let userLocationMarker = null;
+        let userAccuracyCircle = null;
+        let trailOverlayLayer = null;
+        let currentRouteLayer = null;
+        let locationMarkers = [];
+        let liveCommunityObservations = [];
+        let showTrailsEnabled = true;
+
+        const FALLBACK_USER_LOCATION = [51.58034, -0.14191]; // Queenswood Road Entrance fallback
+        let currentUserLocation = [...FALLBACK_USER_LOCATION];
+        let isUsingLiveGps = false;
+        let gpsWatchId = null;
+        let hasDeviceCompassHeading = false;
+
+        // --- Exact Queen's Wood Landmarks & Entrances ---
+        const QUEEN_WOOD_LOCATIONS = [
+            {
+                name: "Queen's Wood Cafe",
+                coords: [51.58154, -0.14634],
+                type: "Cafe & Lodge 42",
+                icon: "ph-coffee",
+                color: "bg-amber-600"
+            },
+            {
+                name: "Frog Pool",
+                coords: [51.58179, -0.14290],
+                type: "Wildlife Pond",
+                icon: "ph-drop",
+                color: "bg-teal-600"
+            },
+            {
+                name: "Queenswood Road Entrance",
+                coords: [51.58034, -0.14191],
+                type: "South Entrance",
+                icon: "ph-signpost",
+                color: "bg-green-700"
+            },
+            {
+                name: "Muswell Hill Road Entrance",
+                coords: [51.58110, -0.14686],
+                type: "West Entrance",
+                icon: "ph-signpost",
+                color: "bg-green-700"
+            },
+            {
+                name: "Wood Vale Entrance",
+                coords: [51.58302, -0.13837],
+                type: "East Entrance",
+                icon: "ph-signpost",
+                color: "bg-green-700"
+            },
+            {
+                name: "Connaught Gardens Entrance",
+                coords: [51.58390, -0.14161],
+                type: "North Entrance",
+                icon: "ph-signpost",
+                color: "bg-green-700"
+            }
+        ];
+
+        // Exact user-traced Queen's Wood woodland footpath network (39 connected strokes)
+        const RAW_WOODLAND_TRAILS = [
+            [[51.580083,-0.143348],[51.580117,-0.143316],[51.58015,-0.143262],[51.58017,-0.143209],[51.580217,-0.143123],[51.58025,-0.14308],[51.580263,-0.143015],[51.58029,-0.142951],[51.58031,-0.142887],[51.580323,-0.142801],[51.580337,-0.142747],[51.580357,-0.142683],[51.580383,-0.142608],[51.58039,-0.142543],[51.580417,-0.14249],[51.580443,-0.142436],[51.58047,-0.142393],[51.580483,-0.142329],[51.58051,-0.142254],[51.580523,-0.142179],[51.580537,-0.142125],[51.580557,-0.142071],[51.580583,-0.142007],[51.580603,-0.141932],[51.580617,-0.141878],[51.58063,-0.141814],[51.58065,-0.14176],[51.580683,-0.141696],[51.58071,-0.141642],[51.58073,-0.141546],[51.580743,-0.141492]],
+            [[51.580557,-0.142071],[51.580593,-0.142071],[51.580633,-0.142146],[51.58066,-0.142189],[51.580673,-0.142243],[51.580683,-0.142307],[51.580697,-0.142361],[51.580707,-0.142431],[51.58071,-0.142495],[51.580713,-0.142554],[51.58072,-0.142618],[51.58072,-0.142677],[51.58072,-0.142742],[51.58072,-0.142801],[51.580713,-0.14286],[51.580707,-0.14293],[51.580707,-0.142999],[51.5807,-0.143058]],
+            [[51.5807,-0.143058],[51.580695,-0.143131],[51.580688,-0.14319],[51.580687,-0.143249],[51.580687,-0.143308],[51.580685,-0.143369],[51.580685,-0.143428],[51.580685,-0.143487],[51.580687,-0.143546],[51.5807,-0.143611],[51.580705,-0.14367],[51.580707,-0.143729]],
+            [[51.580707,-0.143729],[51.580722,-0.143788],[51.58075,-0.143831],[51.580775,-0.143879],[51.580798,-0.143925],[51.580835,-0.143949],[51.580875,-0.14397],[51.58091,-0.143992],[51.58095,-0.144008],[51.580982,-0.144037],[51.581012,-0.144078],[51.581042,-0.144118]],
+            [[51.581042,-0.144118],[51.58106,-0.144179],[51.58108,-0.144228],[51.581107,-0.144271],[51.58112,-0.14433],[51.581127,-0.144389],[51.581127,-0.144453],[51.58112,-0.144512],[51.581127,-0.144576],[51.58115,-0.144641],[51.581167,-0.144694],[51.58117,-0.144759],[51.581183,-0.144818],[51.58119,-0.144877],[51.581207,-0.144941],[51.581223,-0.145006],[51.581243,-0.145065],[51.581257,-0.145124],[51.581273,-0.145177],[51.58128,-0.145242],[51.581293,-0.145301],[51.581307,-0.14536],[51.581327,-0.145413],[51.58134,-0.145483],[51.58136,-0.145542],[51.581373,-0.145606],[51.581387,-0.14566]],
+            [[51.581387,-0.14566],[51.581383,-0.145724],[51.581373,-0.145794],[51.581363,-0.145853],[51.581363,-0.145918],[51.58135,-0.145993],[51.58133,-0.146046],[51.581317,-0.1461],[51.581317,-0.146159],[51.581347,-0.146111],[51.581373,-0.146057],[51.5814,-0.146009],[51.581423,-0.14595],[51.581447,-0.145891],[51.58147,-0.145832],[51.58149,-0.145778],[51.58152,-0.145714],[51.581543,-0.14566],[51.58156,-0.145606],[51.58157,-0.145542],[51.58159,-0.145488],[51.58161,-0.145435],[51.581627,-0.145381],[51.58165,-0.145322],[51.58167,-0.145252],[51.581687,-0.145188],[51.58171,-0.145124],[51.581723,-0.145048],[51.581737,-0.144989],[51.58177,-0.144925],[51.581793,-0.144855],[51.581823,-0.144786],[51.581843,-0.144737],[51.58187,-0.144694],[51.581897,-0.14463],[51.58192,-0.144582],[51.581953,-0.144544],[51.581987,-0.144507],[51.58202,-0.14448],[51.58206,-0.144415],[51.582093,-0.144383]],
+            [[51.582093,-0.144383],[51.582132,-0.144386],[51.582168,-0.144386],[51.582205,-0.144386],[51.582242,-0.144391],[51.582278,-0.144397],[51.582325,-0.144402],[51.582373,-0.144413]],
+            [[51.582373,-0.144413],[51.58241,-0.144432],[51.58245,-0.144442],[51.582487,-0.144448],[51.582527,-0.144461],[51.582562,-0.14448],[51.582575,-0.144539],[51.582593,-0.144598],[51.582612,-0.144649],[51.582632,-0.144705],[51.582642,-0.144764],[51.582653,-0.144821],[51.582693,-0.144839],[51.582723,-0.144882],[51.582753,-0.14492],[51.582787,-0.144944]],
+            [[51.582787,-0.144944],[51.582823,-0.144971],[51.58286,-0.144981],[51.5829,-0.144987],[51.582937,-0.144989],[51.582977,-0.144998],[51.58302,-0.145011],[51.583088,-0.145024],[51.583125,-0.145035],[51.58316,-0.145054],[51.5832,-0.145051],[51.58324,-0.145019],[51.583263,-0.144965],[51.583263,-0.144898],[51.583265,-0.144839],[51.58326,-0.144775],[51.58325,-0.144719],[51.58324,-0.14466],[51.583228,-0.144595],[51.58322,-0.144534]],
+            [[51.58322,-0.144534],[51.58323,-0.144453],[51.58323,-0.144389],[51.583213,-0.144324],[51.583207,-0.144255],[51.583203,-0.14419],[51.583203,-0.14412],[51.583203,-0.144061],[51.583203,-0.143997],[51.583203,-0.143933],[51.583203,-0.143874],[51.5832,-0.143804],[51.583197,-0.143745],[51.583197,-0.143681],[51.583183,-0.143622],[51.583173,-0.143557],[51.583163,-0.143493],[51.583157,-0.143428]],
+            [[51.582205,-0.144386],[51.58223,-0.144335],[51.58226,-0.144287],[51.5823,-0.144238],[51.582463,-0.144099],[51.582497,-0.144078],[51.582533,-0.144045],[51.58257,-0.144019],[51.582607,-0.143981],[51.58265,-0.143949],[51.582697,-0.143917],[51.582737,-0.143895],[51.58278,-0.143874],[51.582813,-0.143842],[51.58286,-0.143799],[51.582893,-0.143766],[51.582933,-0.143723],[51.582973,-0.143691],[51.583007,-0.143664],[51.583027,-0.143605],[51.583053,-0.143563],[51.583083,-0.143525],[51.583113,-0.143487],[51.583157,-0.143428]],
+            [[51.583157,-0.143428],[51.583167,-0.143372],[51.583192,-0.143321],[51.583218,-0.143273],[51.58324,-0.143222],[51.583262,-0.143174],[51.58328,-0.143123],[51.583292,-0.143064],[51.583307,-0.143007],[51.58332,-0.142951],[51.583343,-0.142895],[51.583358,-0.142841],[51.583377,-0.14279]],
+            [[51.583377,-0.14279],[51.5834,-0.142734],[51.58341,-0.142677],[51.583432,-0.142626],[51.583463,-0.142592],[51.58349,-0.142549],[51.583515,-0.142506],[51.583537,-0.142455],[51.58355,-0.142396],[51.583567,-0.142331],[51.58358,-0.142267],[51.58359,-0.142208],[51.583593,-0.142144],[51.583605,-0.142085],[51.58363,-0.142026],[51.58365,-0.141972]],
+            [[51.58365,-0.141972],[51.583672,-0.141924],[51.583697,-0.14187],[51.583718,-0.141814],[51.583738,-0.14176],[51.583752,-0.141701],[51.58377,-0.141647],[51.583802,-0.141613],[51.583835,-0.141586]],
+            [[51.58296,-0.142495],[51.582993,-0.142431],[51.58302,-0.142388],[51.583047,-0.142345],[51.583087,-0.142302],[51.583127,-0.142254],[51.58316,-0.142221],[51.583193,-0.142184],[51.583233,-0.142146],[51.583267,-0.142109],[51.583307,-0.142066],[51.583333,-0.142023],[51.583363,-0.141991],[51.5834,-0.141964],[51.583433,-0.141937],[51.58347,-0.141905],[51.5835,-0.141873],[51.583533,-0.14183],[51.583563,-0.141798],[51.583597,-0.141776],[51.583633,-0.141755],[51.58367,-0.141733],[51.583707,-0.141701],[51.583752,-0.141701]],
+            [[51.583157,-0.143428],[51.583163,-0.143348],[51.58315,-0.143273],[51.583143,-0.143209],[51.583137,-0.143144],[51.583123,-0.14309],[51.583117,-0.143026],[51.583103,-0.142951],[51.583083,-0.142897],[51.58307,-0.142822],[51.58305,-0.142758],[51.58303,-0.142683],[51.58301,-0.142629],[51.58299,-0.142576],[51.58296,-0.142495]],
+            [[51.58296,-0.142495],[51.582897,-0.142522],[51.582863,-0.142543],[51.582823,-0.142554],[51.582783,-0.142565],[51.582743,-0.142565],[51.582703,-0.142565],[51.582737,-0.142522],[51.582763,-0.142479],[51.582783,-0.142415],[51.582797,-0.142361],[51.582797,-0.142297],[51.582837,-0.142329],[51.582877,-0.142361],[51.58291,-0.142404],[51.58295,-0.142436],[51.582983,-0.142468],[51.58299,-0.142576]],
+            [[51.582743,-0.142565],[51.582707,-0.142559],[51.582673,-0.142592],[51.58264,-0.142618],[51.582603,-0.14264],[51.58257,-0.142672],[51.582563,-0.142736],[51.58254,-0.14279],[51.58252,-0.142844],[51.5825,-0.142908],[51.582473,-0.142967],[51.582453,-0.143031],[51.582437,-0.143085],[51.582427,-0.143155],[51.58241,-0.143209],[51.582383,-0.143257],[51.58236,-0.14331],[51.58234,-0.143359],[51.58231,-0.143402],[51.582293,-0.143455],[51.582257,-0.143466]],
+            [[51.582093,-0.144383],[51.58209,-0.144303],[51.58209,-0.144238],[51.58209,-0.144174],[51.582097,-0.14411],[51.582117,-0.144056],[51.58213,-0.143981],[51.582137,-0.143917],[51.58215,-0.143809],[51.58215,-0.143745],[51.582163,-0.143681],[51.582177,-0.143627],[51.582197,-0.14353],[51.582203,-0.143466],[51.582257,-0.143466]],
+            [[51.582177,-0.143627],[51.58215,-0.143584],[51.582097,-0.14353],[51.582057,-0.143487],[51.582023,-0.143445],[51.58199,-0.143412],[51.58195,-0.14338],[51.581917,-0.143337],[51.581883,-0.143294],[51.58185,-0.143251],[51.581803,-0.143187],[51.581777,-0.143144],[51.58175,-0.143101],[51.581703,-0.143101],[51.581663,-0.14308],[51.581643,-0.143026],[51.581643,-0.142951],[51.581643,-0.142887],[51.581657,-0.142833],[51.581697,-0.142801],[51.581737,-0.142801],[51.581777,-0.142801]],
+            [[51.581777,-0.142801],[51.581797,-0.14286],[51.581828,-0.142913],[51.581842,-0.142975],[51.581833,-0.143031],[51.58182,-0.143088],[51.581812,-0.143149],[51.581803,-0.143187]],
+            [[51.581797,-0.14286],[51.581832,-0.142841],[51.581857,-0.142795],[51.581892,-0.142766],[51.581927,-0.142747],[51.581972,-0.142736],[51.582018,-0.142726],[51.582067,-0.14272],[51.58211,-0.142723],[51.582147,-0.142723],[51.582183,-0.142736]],
+            [[51.582183,-0.142736],[51.58222,-0.142742],[51.58226,-0.142736],[51.582307,-0.142731],[51.582367,-0.142726],[51.582403,-0.14272],[51.58246,-0.142704]],
+            [[51.58246,-0.142704],[51.582497,-0.14271],[51.582563,-0.142736]],
+            [[51.581127,-0.144453],[51.581153,-0.144356],[51.58117,-0.144292],[51.58119,-0.144233],[51.581207,-0.144179],[51.581223,-0.144115],[51.58124,-0.144056],[51.581317,-0.143825],[51.581337,-0.143772],[51.581357,-0.143686],[51.581377,-0.143627],[51.581397,-0.143563],[51.58141,-0.143509],[51.581437,-0.14345],[51.581467,-0.143407],[51.581493,-0.143353],[51.581523,-0.143289],[51.58155,-0.143246],[51.58157,-0.143192],[51.581593,-0.143139],[51.581663,-0.14308]],
+            [[51.580713,-0.142554],[51.580757,-0.142608],[51.580797,-0.142629],[51.58083,-0.142661],[51.580863,-0.142704],[51.580897,-0.142736],[51.58095,-0.142769],[51.580983,-0.142801],[51.581023,-0.142822],[51.58105,-0.142865],[51.581117,-0.142865],[51.581163,-0.142887],[51.581237,-0.142887],[51.581283,-0.142897],[51.58133,-0.142897],[51.581377,-0.142887],[51.581423,-0.142876],[51.581463,-0.142865],[51.581517,-0.142865],[51.581583,-0.142865],[51.581617,-0.142844],[51.581643,-0.142887]],
+            [[51.582797,-0.142297],[51.58277,-0.142254],[51.58275,-0.1422],[51.58273,-0.142141],[51.582703,-0.142082],[51.582687,-0.142028],[51.58268,-0.141969],[51.582683,-0.141905],[51.582683,-0.14183],[51.582683,-0.141771],[51.58267,-0.141712],[51.582663,-0.141653],[51.58265,-0.141588],[51.582647,-0.141529],[51.582647,-0.141454],[51.582643,-0.141395],[51.582643,-0.141336],[51.58264,-0.141277],[51.582643,-0.141197],[51.582647,-0.141138],[51.58265,-0.141073],[51.58265,-0.141014]],
+            [[51.58265,-0.141014],[51.582653,-0.140939],[51.582657,-0.140859],[51.58266,-0.140784],[51.582667,-0.140714],[51.582673,-0.140644],[51.582677,-0.140585],[51.582683,-0.140521],[51.582687,-0.140446],[51.582693,-0.140376],[51.5827,-0.140317],[51.582707,-0.140253],[51.582713,-0.140188],[51.582717,-0.140108],[51.582717,-0.140038],[51.58272,-0.139974],[51.58272,-0.139909],[51.582717,-0.13985],[51.58271,-0.139781],[51.58272,-0.139689],[51.582723,-0.13963],[51.58274,-0.139566],[51.582753,-0.139507],[51.582777,-0.139453],[51.58279,-0.139394],[51.58281,-0.139341]],
+            [[51.58281,-0.139341],[51.582757,-0.139325],[51.58272,-0.139325],[51.582667,-0.139319],[51.58263,-0.139319],[51.582587,-0.139319],[51.582537,-0.139319],[51.5825,-0.139319],[51.582463,-0.13933],[51.582417,-0.139346],[51.582373,-0.139357],[51.582393,-0.13941],[51.582417,-0.139464],[51.582457,-0.139475],[51.582503,-0.139486],[51.582543,-0.139496],[51.582587,-0.139512],[51.582643,-0.139529],[51.58269,-0.139545],[51.58274,-0.139566]],
+            [[51.582417,-0.139464],[51.582367,-0.139502],[51.582337,-0.139534],[51.582303,-0.139561],[51.582253,-0.139593],[51.582213,-0.13963],[51.58219,-0.139684],[51.58217,-0.139732],[51.582137,-0.139786],[51.58211,-0.139829],[51.582083,-0.139872],[51.58205,-0.13992],[51.582017,-0.139958],[51.58198,-0.140001],[51.581943,-0.140022],[51.58191,-0.140049],[51.581877,-0.140076],[51.58184,-0.140108],[51.581803,-0.140129]],
+            [[51.580743,-0.141492],[51.580773,-0.141417],[51.580793,-0.141363],[51.580823,-0.141326],[51.580857,-0.141267],[51.580883,-0.141218],[51.580913,-0.141175],[51.580947,-0.141143],[51.58098,-0.141106],[51.58101,-0.141063],[51.58105,-0.141009],[51.581093,-0.140972],[51.581127,-0.140934],[51.58116,-0.140891],[51.581193,-0.140859],[51.58123,-0.140816],[51.581293,-0.140762],[51.581327,-0.140741]],
+            [[51.581327,-0.140741],[51.581367,-0.140698],[51.581393,-0.14065],[51.58142,-0.140596],[51.581447,-0.140548],[51.581477,-0.140505],[51.58151,-0.140462],[51.581537,-0.140419],[51.581567,-0.140365],[51.5816,-0.140328],[51.58163,-0.14028],[51.581663,-0.140247],[51.581707,-0.14021],[51.581747,-0.140178],[51.581803,-0.140129]],
+            [[51.581697,-0.142801],[51.581703,-0.142726],[51.581707,-0.142661],[51.58171,-0.142592],[51.581723,-0.142511],[51.581733,-0.142447],[51.581743,-0.142382],[51.581753,-0.142323],[51.581773,-0.142254],[51.581777,-0.142189],[51.58179,-0.142125],[51.581797,-0.14205],[51.5818,-0.141985],[51.58181,-0.14191],[51.581817,-0.141851],[51.581837,-0.141792],[51.581853,-0.141739],[51.58187,-0.14168],[51.581883,-0.141621],[51.581903,-0.141556],[51.581923,-0.141503],[51.581933,-0.141406],[51.581937,-0.141347],[51.581957,-0.141288]],
+            [[51.581957,-0.141288],[51.581973,-0.141229],[51.58199,-0.141165],[51.58201,-0.141106],[51.582037,-0.141052],[51.582057,-0.140993],[51.582073,-0.140923],[51.58209,-0.140843],[51.582107,-0.140773],[51.582123,-0.140719],[51.582147,-0.140655],[51.582163,-0.140601],[51.582183,-0.140537],[51.582197,-0.140473],[51.582207,-0.140408],[51.58223,-0.14036],[51.582253,-0.140301],[51.58227,-0.140237],[51.58229,-0.140183],[51.58231,-0.140119],[51.58232,-0.140049],[51.582337,-0.13999],[51.582357,-0.139936],[51.58238,-0.139888],[51.5824,-0.13984],[51.582417,-0.139786],[51.58243,-0.139716]],
+            [[51.58243,-0.139716],[51.58245,-0.13966],[51.582463,-0.139598],[51.582477,-0.139537],[51.582503,-0.139486]],
+            [[51.582707,-0.140253],[51.582757,-0.140285],[51.58279,-0.140349],[51.582817,-0.140414],[51.58283,-0.140483],[51.582837,-0.140542],[51.58284,-0.140612],[51.58285,-0.140682],[51.582863,-0.140768],[51.582883,-0.140837],[51.5829,-0.140896],[51.582933,-0.140934],[51.58297,-0.140982],[51.582997,-0.141031],[51.583023,-0.141079],[51.583057,-0.141122],[51.583083,-0.141175],[51.583103,-0.141229],[51.58313,-0.141277],[51.583167,-0.141326],[51.58321,-0.14139],[51.583237,-0.141438],[51.583273,-0.141497],[51.5833,-0.141551],[51.583323,-0.141605],[51.58335,-0.141647],[51.583387,-0.141701],[51.583413,-0.141744],[51.58344,-0.141798],[51.583457,-0.141857],[51.58347,-0.141905]],
+            [[51.580557,-0.142071],[51.580527,-0.142031],[51.580492,-0.142018],[51.580452,-0.142007],[51.580412,-0.141991],[51.580372,-0.14198],[51.580335,-0.141983]],
+            [[51.58073,-0.141546],[51.580693,-0.141524],[51.580667,-0.14147],[51.580657,-0.141414]],
+            [[51.580657,-0.141414],[51.58065,-0.141355],[51.580633,-0.141296],[51.58061,-0.141248],[51.580593,-0.141194],[51.580582,-0.141138],[51.580567,-0.141076],[51.580555,-0.14102],[51.580547,-0.140961],[51.580547,-0.140902],[51.580545,-0.14084]],
+            [[51.580545,-0.14084],[51.580528,-0.140776],[51.580505,-0.140719],[51.580482,-0.140666],[51.580462,-0.140612],[51.580433,-0.140556],[51.580413,-0.140508],[51.580393,-0.140459],[51.58037,-0.140411],[51.580347,-0.140365],[51.580332,-0.140304],[51.580303,-0.140269]]
+        ];
+
+        const FALLBACK_TRAILS = RAW_WOODLAND_TRAILS;
+        let woodGraph = null;
+
+        function getDistanceMeters(lat1, lon1, lat2, lon2) {
+            const R = 6371000;
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a =
+                Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
+            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        }
+
+        function connectNearbyNodes(nodes, adj, maxDistMeters) {
+            const ids = Object.keys(nodes);
+            for (let i = 0; i < ids.length; i++) {
+                const a = nodes[ids[i]];
+                for (let j = i + 1; j < ids.length; j++) {
+                    const b = nodes[ids[j]];
+                    if (Math.abs(a.lat - b.lat) > 0.0003 || Math.abs(a.lon - b.lon) > 0.0004) continue;
+                    const dist = getDistanceMeters(a.lat, a.lon, b.lat, b.lon);
+                    if (dist > 0 && dist <= maxDistMeters) {
+                        const alreadyLinked = adj[a.id].some(edge => edge.to === b.id);
+                        if (!alreadyLinked) {
+                            adj[a.id].push({ to: b.id, weight: dist });
+                            adj[b.id].push({ to: a.id, weight: dist });
+                        }
+                    }
+                }
+            }
+        }
+
+        function densifyDrawnTrails(trails) {
+            return trails.map(trail => {
+                if (trail.length < 2) return trail;
+                const dense = [trail[0]];
+                for (let i = 0; i < trail.length - 1; i++) {
+                    const [lat1, lon1] = trail[i];
+                    const [lat2, lon2] = trail[i + 1];
+                    const segDist = getDistanceMeters(lat1, lon1, lat2, lon2);
+                    const steps = Math.max(1, Math.ceil(segDist / 10));
+                    for (let s = 1; s <= steps; s++) {
+                        const t = s / steps;
+                        dense.push([
+                            Number((lat1 + (lat2 - lat1) * t).toFixed(6)),
+                            Number((lon1 + (lon2 - lon1) * t).toFixed(6))
+                        ]);
+                    }
+                }
+                return dense;
+            });
+        }
+
+        function buildFallbackGraph() {
+            const nodes = {};
+            const adj = {};
+            let nextId = 1;
+
+            const activeTrails = densifyDrawnTrails(FALLBACK_TRAILS);
+
+            activeTrails.forEach(trail => {
+                let prevId = null;
+                trail.forEach(([lat, lon]) => {
+                    const id = 'fb_' + (nextId++);
+                    nodes[id] = { id, lat, lon };
+                    adj[id] = [];
+                    if (prevId) {
+                        const dist = getDistanceMeters(nodes[prevId].lat, nodes[prevId].lon, lat, lon);
+                        adj[prevId].push({ to: id, weight: dist });
+                        adj[id].push({ to: prevId, weight: dist });
+                    }
+                    prevId = id;
+                });
+            });
+
+            connectNearbyNodes(nodes, adj, 14);
+
+            QUEEN_WOOD_LOCATIONS.forEach((loc, idx) => {
+                const anchorId = 'fb_anchor_' + idx;
+                nodes[anchorId] = { id: anchorId, lat: loc.coords[0], lon: loc.coords[1] };
+                adj[anchorId] = [];
+
+                let closestId = null;
+                let closestDist = Infinity;
+
+                Object.keys(nodes).forEach(otherId => {
+                    if (otherId === anchorId || otherId.startsWith('fb_anchor_')) return;
+                    const dist = getDistanceMeters(loc.coords[0], loc.coords[1], nodes[otherId].lat, nodes[otherId].lon);
+                    if (dist < closestDist) {
+                        closestDist = dist;
+                        closestId = otherId;
+                    }
+                    if (dist <= 45) {
+                        adj[anchorId].push({ to: otherId, weight: dist });
+                        adj[otherId].push({ to: anchorId, weight: dist });
+                    }
+                });
+
+                if (closestId && closestDist > 45 && closestDist <= 250) {
+                    adj[anchorId].push({ to: closestId, weight: closestDist });
+                    adj[closestId].push({ to: anchorId, weight: closestDist });
+                }
+            });
+
+            return {
+                nodes,
+                adj,
+                polylines: FALLBACK_TRAILS,
+                statusText: "Queen's Wood trail network"
+            };
+        }
+
+        function renderTrailOverlay(polylines) {
+            if (trailOverlayLayer && directionsMap) {
+                directionsMap.removeLayer(trailOverlayLayer);
+            }
+            if (!showTrailsEnabled || !polylines || !directionsMap) return;
+
+            trailOverlayLayer = L.layerGroup();
+
+            polylines.forEach(coords => {
+                L.polyline(coords, {
+                    color: '#16a34a',
+                    weight: 5,
+                    opacity: 0.9,
+                    lineCap: 'round',
+                    lineJoin: 'round',
+                    dashArray: ''
+                }).addTo(trailOverlayLayer);
+            });
+
+            trailOverlayLayer.addTo(directionsMap);
+        }
+
+        function rebuildAndRenderTrails() {
+            woodGraph = buildFallbackGraph();
+            renderTrailOverlay(woodGraph.polylines);
+        }
+
+        function findNearestGraphNode(graph, coords) {
+            let bestId = null;
+            let bestDist = Infinity;
+            Object.values(graph.nodes).forEach(node => {
+                if (!graph.adj[node.id] || graph.adj[node.id].length === 0) return;
+                const d = getDistanceMeters(coords[0], coords[1], node.lat, node.lon);
+                if (d < bestDist) {
+                    bestDist = d;
+                    bestId = node.id;
+                }
+            });
+            return bestId;
+        }
+
+        function findShortestTrailPath(graph, startCoords, endCoords) {
+            const startId = findNearestGraphNode(graph, startCoords);
+            const endId = findNearestGraphNode(graph, endCoords);
+
+            if (!startId || !endId) {
+                const dist = getDistanceMeters(startCoords[0], startCoords[1], endCoords[0], endCoords[1]);
+                return { coords: [startCoords, endCoords], distanceMeters: dist };
+            }
+
+            const dist = {};
+            const prev = {};
+            const pq = new Set(Object.keys(graph.nodes));
+
+            Object.keys(graph.nodes).forEach(id => {
+                dist[id] = Infinity;
+                prev[id] = null;
+            });
+            dist[startId] = 0;
+
+            while (pq.size > 0) {
+                let u = null;
+                let minDist = Infinity;
+                pq.forEach(id => {
+                    if (dist[id] < minDist) {
+                        minDist = dist[id];
+                        u = id;
+                    }
+                });
+
+                if (u === null || u === endId) break;
+                pq.delete(u);
+
+                const neighbors = graph.adj[u] || [];
+                neighbors.forEach(edge => {
+                    if (!pq.has(edge.to)) return;
+                    const alt = dist[u] + edge.weight;
+                    if (alt < dist[edge.to]) {
+                        dist[edge.to] = alt;
+                        prev[edge.to] = u;
+                    }
+                });
+            }
+
+            const pathCoords = [];
+            let curr = endId;
+            if (prev[curr] !== null || curr === startId) {
+                while (curr !== null) {
+                    pathCoords.unshift([graph.nodes[curr].lat, graph.nodes[curr].lon]);
+                    curr = prev[curr];
+                }
+            }
+
+            if (pathCoords.length < 2) {
+                const backupDist = getDistanceMeters(startCoords[0], startCoords[1], endCoords[0], endCoords[1]);
+                return { coords: [startCoords, endCoords], distanceMeters: backupDist };
+            }
+
+            pathCoords.unshift(startCoords);
+            pathCoords.push(endCoords);
+
+            let totalDist = 0;
+            for (let i = 0; i < pathCoords.length - 1; i++) {
+                totalDist += getDistanceMeters(pathCoords[i][0], pathCoords[i][1], pathCoords[i + 1][0], pathCoords[i + 1][1]);
+            }
+
+            return { coords: pathCoords, distanceMeters: totalDist };
+        }
+
+        // --- Navigation & Tab Switching ---
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(section => {
+                section.classList.add('hidden');
+                section.classList.remove('flex');
+            });
+
+            const planner = document.getElementById('page-route-planner');
+            if (planner) {
+                planner.classList.add('hidden');
+                planner.classList.remove('flex');
+            }
+
+            const target = document.getElementById('tab-' + tabName);
+            if (target) {
+                target.classList.remove('hidden');
+                target.classList.add('flex');
+            }
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('text-blue-600');
+                btn.classList.add('text-gray-400');
+            });
+            const activeNav = document.getElementById('nav-' + tabName);
+            if (activeNav) {
+                activeNav.classList.remove('text-gray-400');
+                activeNav.classList.add('text-blue-600');
+            }
+
+            if (tabName === 'directions' && directionsMap) {
+                setTimeout(() => directionsMap.invalidateSize(), 100);
+            }
+        }
+
+        // --- Map Controls, Search & Suggested Places Dropdown ---
+        function toggleMapCredits() {
+            const pop = document.getElementById('map-credits-popover');
+            if (pop) pop.classList.toggle('hidden');
+        }
+
+        function recenterOnUser() {
+            if (!directionsMap) return;
+            directionsMap.setView(currentUserLocation, 17, { animate: true });
+            if (userLocationMarker) {
+                userLocationMarker.openPopup();
+            }
+
+            // Trigger an immediate high-accuracy GPS refresh when tapping Recenter
+            const locToggle = document.getElementById('location-services-toggle');
+            const isEnabled = !locToggle || locToggle.getAttribute('data-enabled') === 'true';
+            if (isEnabled && 'geolocation' in navigator) {
+                navigator.geolocation.getCurrentPosition(
+                    (pos) => {
+                        handleLiveGpsUpdate(pos);
+                        directionsMap.setView(currentUserLocation, 17, { animate: true });
+                        if (userLocationMarker) userLocationMarker.openPopup();
+                    },
+                    () => {
+                        showMapToast('Using Queenswood Road Entrance (GPS unavailable)');
+                    },
+                    { enableHighAccuracy: true, maximumAge: 5000, timeout: 8000 }
+                );
+            }
+        }
+
+        let mapToastTimer = null;
+        function showMapToast(message) {
+            const toast = document.getElementById('map-search-toast');
+            if (!toast) return;
+            toast.textContent = message;
+            toast.classList.remove('hidden');
+            clearTimeout(mapToastTimer);
+            mapToastTimer = setTimeout(() => toast.classList.add('hidden'), 2600);
+        }
+
+        function renderMapSuggestions(queryText) {
+            const listEl = document.getElementById('map-suggestions-list');
+            const headingEl = document.getElementById('map-suggestions-heading');
+            if (!listEl) return;
+
+            const graph = woodGraph || buildFallbackGraph();
+            const q = (queryText || '').trim().toLowerCase();
+            const matches = q
+                ? QUEEN_WOOD_LOCATIONS.filter(loc =>
+                    loc.name.toLowerCase().includes(q) || loc.type.toLowerCase().includes(q)
+                )
+                : QUEEN_WOOD_LOCATIONS;
+
+            if (headingEl) {
+                headingEl.textContent = q
+                    ? `Matching Places (${matches.length})`
+                    : "Suggested Places in Queen's Wood";
+            }
+
+            if (matches.length === 0) {
+                listEl.innerHTML = `
+                    <div class="px-4 py-3.5 text-xs text-gray-500 text-center">
+                        No matching places found in Queen's Wood.
+                    </div>
+                `;
+                return;
+            }
+
+            listEl.innerHTML = matches.map(loc => {
+                const routeInfo = findShortestTrailPath(graph, currentUserLocation, loc.coords);
+                const walkMins = Math.max(1, Math.round(routeInfo.distanceMeters / 75));
+                const safeNameAttr = escapeHtml(loc.name);
+
+                return `
+                    <div class="px-3.5 py-2.5 flex items-center justify-between gap-2.5 hover:bg-blue-50/60 transition-colors">
+                        <button type="button" onclick="selectSuggestedPlace(this.dataset.place)" data-place="${safeNameAttr}" class="flex items-center gap-3 flex-1 min-w-0 text-left">
+                            <div class="h-9 w-9 rounded-full ${loc.color} text-white flex items-center justify-center shrink-0 shadow-sm">
+                                <i class="ph-fill ${loc.icon} text-base"></i>
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <p class="text-xs font-bold text-gray-800 truncate">${escapeHtml(loc.name)}</p>
+                                <p class="text-[11px] text-gray-500 truncate">${escapeHtml(loc.type)} • ${walkMins} min walk</p>
+                            </div>
+                        </button>
+                        <button type="button" onclick="routeToSuggestedPlace(this.dataset.place)" data-place="${safeNameAttr}" class="bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold px-3 py-1.5 rounded-full shadow-sm shrink-0 flex items-center gap-1 transition-colors">
+                            <i class="ph-bold ph-navigation-arrow"></i> Go
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function openMapSearchSuggestions() {
+            const dropdown = document.getElementById('map-search-suggestions');
+            const input = document.getElementById('map-search-input');
+            if (!dropdown) return;
+            renderMapSuggestions(input ? input.value : '');
+            dropdown.classList.remove('hidden');
+            dropdown.classList.add('flex');
+        }
+
+        function closeMapSearchSuggestions() {
+            const dropdown = document.getElementById('map-search-suggestions');
+            if (!dropdown) return;
+            dropdown.classList.add('hidden');
+            dropdown.classList.remove('flex');
+        }
+
+        function handleMapSearchInput() {
+            const input = document.getElementById('map-search-input');
+            const clearBtn = document.getElementById('map-search-clear');
+            const val = input ? input.value : '';
+            if (clearBtn) {
+                if (val.trim().length > 0) clearBtn.classList.remove('hidden');
+                else clearBtn.classList.add('hidden');
+            }
+            openMapSearchSuggestions();
+        }
+
+        function clearMapSearch() {
+            const input = document.getElementById('map-search-input');
+            const clearBtn = document.getElementById('map-search-clear');
+            if (input) input.value = '';
+            if (clearBtn) clearBtn.classList.add('hidden');
+            renderMapSuggestions('');
+        }
+
+        function selectSuggestedPlace(placeName) {
+            const input = document.getElementById('map-search-input');
+            const clearBtn = document.getElementById('map-search-clear');
+            if (input) input.value = placeName;
+            if (clearBtn) clearBtn.classList.remove('hidden');
+            closeMapSearchSuggestions();
+            focusWoodLocation(placeName);
+        }
+
+        function routeToSuggestedPlace(placeName) {
+            closeMapSearchSuggestions();
+            openRoutePlanner(placeName);
+        }
+
+        function searchWoodLocation() {
+            const input = document.getElementById('map-search-input');
+            const query = (input?.value || '').trim().toLowerCase();
+            if (!query) {
+                openMapSearchSuggestions();
+                return;
+            }
+
+            const match = QUEEN_WOOD_LOCATIONS.find(loc =>
+                loc.name.toLowerCase().includes(query) || loc.type.toLowerCase().includes(query)
+            );
+
+            if (match) {
+                focusWoodLocation(match.name);
+            } else {
+                showMapToast(`No match for "${input.value.trim()}" in Queen's Wood`);
+            }
+        }
+
+        function focusWoodLocation(locationName) {
+            switchTab('directions');
+            const entry = locationMarkers.find(
+                item => item.location.name.toLowerCase().includes(locationName.toLowerCase())
+            );
+            if (entry && directionsMap) {
+                setTimeout(() => {
+                    directionsMap.invalidateSize();
+                    directionsMap.setView(entry.location.coords, 17, { animate: true });
+                    entry.marker.openPopup();
+                }, 120);
+            }
+        }
+
+        function openUserSightingOnMap(sightingId) {
+            const sighting = userSightings.find(s => s.id === sightingId);
+            if (!sighting) return;
+            focusWoodLocation(sighting.location);
+        }
+
+        function openLiveSightingOnMap(idx) {
+            const obs = liveCommunityObservations[idx];
+            if (!obs || !directionsMap) return;
+            switchTab('directions');
+            setTimeout(() => {
+                directionsMap.invalidateSize();
+                directionsMap.setView(obs.coords, 17, { animate: true });
+                L.popup()
+                    .setLatLng(obs.coords)
+                    .setContent(`<div class="text-xs font-bold text-emerald-800 capitalize">${escapeHtml(obs.commonName)}</div><div class="text-[11px] text-gray-500">Observed ${escapeHtml(obs.observedDate)}</div>`)
+                    .openOn(directionsMap);
+            }, 120);
+        }
+
+        // --- Route Planner & Turn-by-Turn Trail Overlay ---
+        let selectedTravelMode = 'walk';
+
+        function resolveWoodlandPlace(label) {
+            const cleaned = (label || '').trim().toLowerCase();
+            if (!cleaned || cleaned === 'your location' || cleaned === 'current location' || cleaned === 'my location') {
+                return { name: 'Your Location', coords: currentUserLocation };
+            }
+
+            const exact = QUEEN_WOOD_LOCATIONS.find(loc => loc.name.toLowerCase() === cleaned);
+            if (exact) return exact;
+
+            const partial = QUEEN_WOOD_LOCATIONS.find(
+                loc =>
+                    loc.name.toLowerCase().includes(cleaned) ||
+                    cleaned.includes(loc.name.toLowerCase()) ||
+                    loc.type.toLowerCase().includes(cleaned)
+            );
+            if (partial) return partial;
+
+            return { name: 'Frog Pool', coords: [51.58179, -0.14290] };
+        }
+
+        function openRoutePlanner(destinationName) {
+            switchTab('directions');
+            const planner = document.getElementById('page-route-planner');
+            const startInput = document.getElementById('route-start');
+            const endInput = document.getElementById('route-end');
+
+            if (startInput && !startInput.value.trim()) {
+                startInput.value = 'Your Location';
+            }
+            if (endInput && destinationName) {
+                endInput.value = destinationName;
+            }
+            if (planner) {
+                planner.classList.remove('hidden');
+                planner.classList.add('flex');
+            }
+            updateRouteEstimate();
+        }
+
+        function closeRoutePlanner() {
+            const planner = document.getElementById('page-route-planner');
+            if (planner) {
+                planner.classList.add('hidden');
+                planner.classList.remove('flex');
+            }
+        }
+
+        function setStartLocation(name) {
+            const startInput = document.getElementById('route-start');
+            if (startInput) {
+                startInput.value = name;
+                updateRouteEstimate();
+            }
+        }
+
+        function swapRouteLocations() {
+            const startInput = document.getElementById('route-start');
+            const endInput = document.getElementById('route-end');
+            if (!startInput || !endInput) return;
+            const tmp = startInput.value;
+            startInput.value = endInput.value || 'Your Location';
+            endInput.value = tmp;
+            updateRouteEstimate();
+        }
+
+        function setTravelMode(mode) {
+            selectedTravelMode = mode === 'bike' ? 'bike' : 'walk';
+            const walkBtn = document.getElementById('mode-btn-walk');
+            const bikeBtn = document.getElementById('mode-btn-bike');
+            const walkIcon = document.getElementById('mode-icon-walk');
+            const bikeIcon = document.getElementById('mode-icon-bike');
+
+            if (selectedTravelMode === 'walk') {
+                if (walkBtn) walkBtn.className = 'flex flex-col items-center text-blue-600 transition-colors';
+                if (walkIcon) walkIcon.className = 'bg-blue-100 p-2 rounded-full mb-1';
+                if (bikeBtn) bikeBtn.className = 'flex flex-col items-center text-gray-400 hover:text-gray-600 transition-colors';
+                if (bikeIcon) bikeIcon.className = 'p-2 rounded-full mb-1';
+            } else {
+                if (bikeBtn) bikeBtn.className = 'flex flex-col items-center text-blue-600 transition-colors';
+                if (bikeIcon) bikeIcon.className = 'bg-blue-100 p-2 rounded-full mb-1';
+                if (walkBtn) walkBtn.className = 'flex flex-col items-center text-gray-400 hover:text-gray-600 transition-colors';
+                if (walkIcon) walkIcon.className = 'p-2 rounded-full mb-1';
+            }
+            updateRouteEstimate();
+        }
+
+        function updateRouteEstimate() {
+            const startText = document.getElementById('route-start')?.value || 'Your Location';
+            const endText = document.getElementById('route-end')?.value || 'Frog Pool';
+            const startPlace = resolveWoodlandPlace(startText);
+            const endPlace = resolveWoodlandPlace(endText);
+
+            const graph = woodGraph || buildFallbackGraph();
+            const result = findShortestTrailPath(graph, startPlace.coords, endPlace.coords);
+
+            const walkMins = Math.max(1, Math.round(result.distanceMeters / 75));
+            const bikeMins = Math.max(1, Math.round(result.distanceMeters / 200));
+            const distText = result.distanceMeters >= 1000
+                ? `${(result.distanceMeters / 1000).toFixed(2)} km`
+                : `${Math.round(result.distanceMeters)} m`;
+
+            const walkLabel = document.getElementById('route-mode-walk-time');
+            const bikeLabel = document.getElementById('route-mode-bike-time');
+            const durLabel = document.getElementById('route-duration-label');
+            const distLabel = document.getElementById('route-distance-label');
+
+            if (walkLabel) walkLabel.textContent = `${walkMins} min`;
+            if (bikeLabel) bikeLabel.textContent = `${bikeMins} min`;
+            if (durLabel) durLabel.textContent = selectedTravelMode === 'bike' ? `${bikeMins} min` : `${walkMins} min`;
+            if (distLabel) distLabel.textContent = `${distText} • Woodland footpath route`;
+        }
+
+        function clearActiveRoute() {
+            if (currentRouteLayer && directionsMap) {
+                directionsMap.removeLayer(currentRouteLayer);
+                currentRouteLayer = null;
+            }
+
+            const banner = document.getElementById('active-route-banner');
+            const recenterBtn = document.getElementById('map-recenter-btn');
+            if (banner) banner.classList.add('hidden');
+            if (recenterBtn) {
+                recenterBtn.classList.remove('bottom-[168px]');
+                recenterBtn.classList.add('bottom-[92px]');
+            }
+        }
+
+        function startNavigation() {
+            const startText = document.getElementById('route-start')?.value || 'Your Location';
+            const endText = document.getElementById('route-end')?.value || 'Frog Pool';
+            const startPlace = resolveWoodlandPlace(startText);
+            const endPlace = resolveWoodlandPlace(endText);
+
+            const graph = woodGraph || buildFallbackGraph();
+            const result = findShortestTrailPath(graph, startPlace.coords, endPlace.coords);
+
+            clearActiveRoute();
+            closeRoutePlanner();
+            switchTab('directions');
+
+            if (directionsMap) {
+                currentRouteLayer = L.layerGroup().addTo(directionsMap);
+
+                // Soft outer blue glow for high visibility against green woodland paths
+                L.polyline(result.coords, {
+                    color: '#3b82f6',
+                    weight: 16,
+                    opacity: 0.28,
+                    lineCap: 'round',
+                    lineJoin: 'round'
+                }).addTo(currentRouteLayer);
+
+                // Crisp white halo border to separate the active route from background trails
+                L.polyline(result.coords, {
+                    color: '#ffffff',
+                    weight: 11,
+                    opacity: 0.95,
+                    lineCap: 'round',
+                    lineJoin: 'round'
+                }).addTo(currentRouteLayer);
+
+                // Vivid navigation blue active route line
+                const activeLine = L.polyline(result.coords, {
+                    color: '#2563eb',
+                    weight: 6,
+                    opacity: 1,
+                    lineCap: 'round',
+                    lineJoin: 'round'
+                }).addTo(currentRouteLayer);
+
+                L.circleMarker(startPlace.coords, {
+                    radius: 8,
+                    color: '#ffffff',
+                    weight: 3,
+                    fillColor: '#2563eb',
+                    fillOpacity: 1
+                }).addTo(currentRouteLayer);
+
+                L.circleMarker(endPlace.coords, {
+                    radius: 9,
+                    color: '#ffffff',
+                    weight: 3,
+                    fillColor: '#dc2626',
+                    fillOpacity: 1
+                }).addTo(currentRouteLayer);
+
+                setTimeout(() => {
+                    directionsMap.invalidateSize();
+                    directionsMap.fitBounds(activeLine.getBounds(), { padding: [70, 95] });
+                }, 120);
+            }
+
+            const mins = selectedTravelMode === 'bike'
+                ? Math.max(1, Math.round(result.distanceMeters / 200))
+                : Math.max(1, Math.round(result.distanceMeters / 75));
+            const distText = result.distanceMeters >= 1000
+                ? `${(result.distanceMeters / 1000).toFixed(2)} km`
+                : `${Math.round(result.distanceMeters)} m`;
+
+            const banner = document.getElementById('active-route-banner');
+            const titleEl = document.getElementById('active-route-title');
+            const metaEl = document.getElementById('active-route-meta');
+            const iconEl = document.getElementById('active-route-icon');
+            const recenterBtn = document.getElementById('map-recenter-btn');
+
+            if (titleEl) titleEl.textContent = `${startPlace.name} → ${endPlace.name}`;
+            if (metaEl) metaEl.textContent = `${mins} min • ${distText} via woodland trails`;
+            if (iconEl) {
+                iconEl.className = selectedTravelMode === 'bike'
+                    ? 'ph-bold ph-bicycle text-xl'
+                    : 'ph-bold ph-person-simple-walk text-xl';
+            }
+            if (banner) banner.classList.remove('hidden');
+            if (recenterBtn) {
+                recenterBtn.classList.remove('bottom-[92px]');
+                recenterBtn.classList.add('bottom-[168px]');
+            }
+        }
+
+        // --- Release Feedback Survey (Hardwired Formspree AJAX) ---
+        let currentFeedbackRating = 0;
+        const selectedFeedbackFeatures = new Set();
+        let selectedFeedbackAccuracy = '';
+
+        function openFeedbackModal() {
+            const modal = document.getElementById('feedback-modal');
+            const formView = document.getElementById('feedback-form-view');
+            const thanksView = document.getElementById('feedback-thanks-view');
+            const errEl = document.getElementById('feedback-error');
+
+            if (errEl) errEl.classList.add('hidden');
+            if (formView) formView.classList.remove('hidden');
+            if (thanksView) {
+                thanksView.classList.add('hidden');
+                thanksView.classList.remove('flex');
+            }
+            if (modal) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+        }
+
+        function closeFeedbackModal() {
+            const modal = document.getElementById('feedback-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        function setFeedbackRating(rating) {
+            currentFeedbackRating = rating;
+            const labels = [
+                'Tap a star to rate',
+                '1/5 — Needs major fixes',
+                '2/5 — Could be smoother',
+                '3/5 — Good start',
+                '4/5 — Really helpful!',
+                '5/5 — Loved exploring with it!'
+            ];
+            const labelEl = document.getElementById('feedback-rating-label');
+            if (labelEl) {
+                labelEl.textContent = labels[rating] || labels[0];
+                labelEl.className = 'text-[11px] font-semibold text-amber-600';
+            }
+            document.querySelectorAll('.feedback-star-btn').forEach(btn => {
+                const starNum = Number(btn.getAttribute('data-star'));
+                if (starNum <= rating) {
+                    btn.classList.remove('text-gray-300');
+                    btn.classList.add('text-amber-400');
+                } else {
+                    btn.classList.remove('text-amber-400');
+                    btn.classList.add('text-gray-300');
+                }
+            });
+        }
+
+        function toggleFeedbackFeature(btn) {
+            const feat = btn.getAttribute('data-feature');
+            if (!feat) return;
+            if (selectedFeedbackFeatures.has(feat)) {
+                selectedFeedbackFeatures.delete(feat);
+                btn.classList.remove('bg-blue-600', 'text-white');
+                btn.classList.add('bg-gray-100', 'text-gray-700');
+            } else {
+                selectedFeedbackFeatures.add(feat);
+                btn.classList.remove('bg-gray-100', 'text-gray-700');
+                btn.classList.add('bg-blue-600', 'text-white');
+            }
+        }
+
+        function setFeedbackAccuracy(btn, value) {
+            selectedFeedbackAccuracy = value;
+            document.querySelectorAll('.feedback-acc-btn').forEach(b => {
+                b.classList.remove('bg-blue-600', 'text-white');
+                b.classList.add('bg-gray-100', 'text-gray-700');
+            });
+            btn.classList.remove('bg-gray-100', 'text-gray-700');
+            btn.classList.add('bg-blue-600', 'text-white');
+        }
+
+        async function submitFeedbackSurvey() {
+            const errEl = document.getElementById('feedback-error');
+            const submitBtn = document.getElementById('feedback-submit-btn');
+            const comments = (document.getElementById('feedback-comments')?.value || '').trim();
+
+            if (currentFeedbackRating === 0 && !comments) {
+                if (errEl) {
+                    errEl.textContent = 'Please select a star rating or share a quick note before submitting.';
+                    errEl.classList.remove('hidden');
+                }
+                return;
+            }
+
+            if (errEl) errEl.classList.add('hidden');
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Sending...';
+            }
+
+            try {
+                const response = await fetch(FORMSPREE_ENDPOINT, {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        _subject: "Queen's Wood App Feedback",
+                        app: "Queen's Wood",
+                        rating: currentFeedbackRating > 0 ? `${currentFeedbackRating}/5` : 'Not rated',
+                        features_used: Array.from(selectedFeedbackFeatures).join(', ') || 'None selected',
+                        trail_accuracy: selectedFeedbackAccuracy || 'Not specified',
+                        comments: comments || '(No written comment)',
+                        submitted_at: new Date().toISOString()
+                    })
+                });
+
+                const resData = await response.json().catch(() => ({}));
+                if (!response.ok) {
+                    const msg = resData?.errors?.[0]?.message || 'Could not submit survey right now. Please try again.';
+                    throw new Error(msg);
+                }
+
+                // Reset form inputs for next response
+                setFeedbackRating(0);
+                selectedFeedbackFeatures.clear();
+                selectedFeedbackAccuracy = '';
+                document.querySelectorAll('.feedback-feature-chip, .feedback-acc-btn').forEach(b => {
+                    b.classList.remove('bg-blue-600', 'text-white');
+                    b.classList.add('bg-gray-100', 'text-gray-700');
+                });
+                const commentsEl = document.getElementById('feedback-comments');
+                if (commentsEl) commentsEl.value = '';
+
+                const formView = document.getElementById('feedback-form-view');
+                const thanksView = document.getElementById('feedback-thanks-view');
+                if (formView) formView.classList.add('hidden');
+                if (thanksView) {
+                    thanksView.classList.remove('hidden');
+                    thanksView.classList.add('flex');
+                }
+            } catch (err) {
+                if (errEl) {
+                    errEl.textContent = err.message || 'Network error while sending feedback.';
+                    errEl.classList.remove('hidden');
+                }
+            } finally {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = 'Submit Feedback';
+                }
+            }
+        }
+
+        // --- Queen's Wood Field Guide Data & Rendering ---
+        const WOODLAND_GUIDE_ITEMS = [
+            {
+                id: 'hornbeam',
+                category: 'trees',
+                name: 'European Hornbeam',
+                latin: 'Carpinus betulus',
+                badge: 'Ancient Coppice',
+                icon: 'ph-tree',
+                iconBg: 'bg-emerald-100 text-emerald-700',
+                spot: 'Wood Vale Entrance',
+                summary: 'Fluted grey trunks coppiced for centuries across the eastern slopes.',
+                details: 'Queen\'s Wood is renowned for its historic coppiced hornbeams. Smooth, muscular-looking grey bark and double-toothed pleated leaves provide dense canopy shelter for woodland birds and Dormice.'
+            },
+            {
+                id: 'oak',
+                category: 'trees',
+                name: 'Pedunculate & Sessile Oak',
+                latin: 'Quercus robur / petraea',
+                badge: 'Veteran Canopy',
+                icon: 'ph-tree-evergreen',
+                iconBg: 'bg-green-100 text-green-700',
+                spot: 'Connaught Gardens Entrance',
+                summary: 'Towering boundary and ridge oaks supporting over 2,000 wildlife species.',
+                details: 'Many oaks in Queen\'s Wood are over 200 years old. Their deeply fissured bark and decaying deadwood sustain rare saproxylic beetles, bats, and fungi.'
+            },
+            {
+                id: 'wild-service',
+                category: 'trees',
+                name: 'Wild Service Tree',
+                latin: 'Sorbus torminalis',
+                badge: 'Ancient Indicator',
+                icon: 'ph-leaf',
+                iconBg: 'bg-amber-100 text-amber-700',
+                spot: 'Queenswood Road Entrance',
+                summary: 'Rare native tree with maple-like leaves turning crimson-gold in autumn.',
+                details: 'A classic indicator of primary ancient woodland in London. Produces small speckled brown berries ("chequers") prized by thrushes and blackbirds in late autumn.'
+            },
+            {
+                id: 'bluebell',
+                category: 'plants',
+                name: 'English Bluebell',
+                latin: 'Hyacinthoides non-scripta',
+                badge: 'Spring Carpet',
+                icon: 'ph-flower',
+                iconBg: 'bg-indigo-100 text-indigo-700',
+                spot: 'Wood Vale Entrance',
+                summary: 'Fragrant violet-blue drooping bells with creamy-white pollen.',
+                details: 'Look for the one-sided droop of the stem and narrow linear leaves—distinguishing native English bluebells from hybrid Spanish bluebells. Protected under the Wildlife & Countryside Act.'
+            },
+            {
+                id: 'wood-anemone',
+                category: 'plants',
+                name: 'Wood Anemone & Wild Garlic',
+                latin: 'Anemone nemorosa',
+                badge: 'Shaded Glades',
+                icon: 'ph-flower-lotus',
+                iconBg: 'bg-teal-100 text-teal-700',
+                spot: 'Frog Pool',
+                summary: 'Star-like white spring blossoms thriving along damp stream banks.',
+                details: 'Slow-spreading ancient woodland perennials that bloom before the hornbeam and oak canopy closes overhead in May.'
+            },
+            {
+                id: 'woodpecker-owl',
+                category: 'animals',
+                name: 'Tawny Owl & Woodpeckers',
+                latin: 'Strix aluco / Dendrocopos major',
+                badge: 'Resident Birds',
+                icon: 'ph-bird',
+                iconBg: 'bg-sky-100 text-sky-700',
+                spot: 'Connaught Gardens Entrance',
+                summary: 'Great Spotted & Green Woodpeckers by day; Tawny Owls at dusk.',
+                details: 'Listen for sharp "kik" calls and spring drumming high in dead oak limbs, or haunting "ke-wick" calls echoing across the valley after sunset.'
+            },
+            {
+                id: 'stag-beetle-frog',
+                category: 'animals',
+                name: 'Stag Beetle & Common Frog',
+                latin: 'Lucanus cervus / Rana temporaria',
+                badge: 'Pool & Deadwood',
+                icon: 'ph-bug',
+                iconBg: 'bg-orange-100 text-orange-700',
+                spot: 'Frog Pool',
+                summary: 'Protected stag beetles in decaying logs and frogs & newts in Frog Pool.',
+                details: 'Frog Pool is a vital wetland habitat in Highgate, supporting smooth newts, common frogs, and dragonflies, while surrounding rotting oak stumps nurture stag beetle larvae.'
+            }
+        ];
+
+        let activeGuideFilter = 'all';
+
+        function filterWoodlandGuide(category, btnEl) {
+            activeGuideFilter = category;
+            document.querySelectorAll('.guide-filter-btn').forEach(btn => {
+                btn.classList.remove('bg-gray-800', 'text-white');
+                btn.classList.add('bg-white', 'text-gray-600', 'border', 'border-gray-200');
+            });
+            if (btnEl) {
+                btnEl.classList.remove('bg-white', 'text-gray-600', 'border', 'border-gray-200');
+                btnEl.classList.add('bg-gray-800', 'text-white');
+            }
+            renderWoodlandGuide();
+        }
+
+        function toggleGuideCard(id) {
+            const detailEl = document.getElementById('guide-detail-' + id);
+            const chevronEl = document.getElementById('guide-chevron-' + id);
+            if (detailEl) detailEl.classList.toggle('hidden');
+            if (chevronEl) chevronEl.classList.toggle('rotate-180');
+        }
+
+        function focusGuideItemLocation(id) {
+            const item = WOODLAND_GUIDE_ITEMS.find(entry => entry.id === id);
+            if (item) focusWoodLocation(item.spot);
+        }
+
+        function renderWoodlandGuide() {
+            const container = document.getElementById('woodland-guide-list');
+            if (!container) return;
+
+            const items = activeGuideFilter === 'all'
+                ? WOODLAND_GUIDE_ITEMS
+                : WOODLAND_GUIDE_ITEMS.filter(item => item.category === activeGuideFilter);
+
+            container.innerHTML = items.map(item => `
+                <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-gray-100 transition-all">
+                    <div onclick="toggleGuideCard('${item.id}')" class="flex items-center gap-3.5 cursor-pointer">
+                        <div class="h-11 w-11 rounded-xl ${item.iconBg} flex items-center justify-center shrink-0">
+                            <i class="ph-fill ${item.icon} text-xl"></i>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center gap-2">
+                                <h4 class="font-bold text-gray-800 text-sm truncate">${escapeHtml(item.name)}</h4>
+                            </div>
+                            <p class="text-[11px] text-gray-500 truncate">${escapeHtml(item.summary)}</p>
+                        </div>
+                        <i id="guide-chevron-${item.id}" class="ph-bold ph-caret-down text-gray-400 transition-transform duration-200 shrink-0"></i>
+                    </div>
+                    <div id="guide-detail-${item.id}" class="hidden mt-3 pt-3 border-t border-gray-100 flex flex-col gap-2.5">
+                        <div class="flex items-center justify-between text-[11px]">
+                            <span class="italic text-gray-400">${escapeHtml(item.latin)}</span>
+                            <span class="bg-gray-100 text-gray-700 font-semibold px-2 py-0.5 rounded-full">${escapeHtml(item.badge)}</span>
+                        </div>
+                        <p class="text-xs text-gray-600 leading-relaxed">${escapeHtml(item.details)}</p>
+                        <button type="button" onclick="focusGuideItemLocation('${item.id}')" class="w-fit bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold px-3 py-1.5 rounded-full flex items-center gap-1.5 transition-colors">
+                            <i class="ph-bold ph-map-pin"></i> Spot near ${escapeHtml(item.spot)}
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // --- User Sightings & Live iNaturalist Feed ---
+        let userSightings = [];
+        try {
+            const rawSaved = safeGetStorage('qw_user_sightings', '[]');
+            const parsed = JSON.parse(rawSaved);
+            if (Array.isArray(parsed)) userSightings = parsed;
+        } catch (e) {
+            userSightings = [];
+        }
+
+        function saveUserSightings() {
+            safeSetStorage('qw_user_sightings', JSON.stringify(userSightings));
+        }
+
+        function getCategoryMeta(cat) {
+            switch (cat) {
+                case 'bird': return { icon: 'ph-bird', badge: 'bg-sky-100 text-sky-700' };
+                case 'insect': return { icon: 'ph-bug', badge: 'bg-orange-100 text-orange-700' };
+                case 'mammal': return { icon: 'ph-paw-print', badge: 'bg-amber-100 text-amber-700' };
+                case 'tree': return { icon: 'ph-tree', badge: 'bg-emerald-100 text-emerald-700' };
+                default: return { icon: 'ph-flower', badge: 'bg-green-100 text-green-700' };
+            }
+        }
+
+        function formatRelativeTime(isoString) {
+            if (!isoString) return 'Just now';
+            const diffMins = Math.max(0, Math.floor((Date.now() - new Date(isoString).getTime()) / 60000));
+            if (diffMins < 1) return 'Just now';
+            if (diffMins < 60) return `${diffMins}m ago`;
+            const diffHours = Math.floor(diffMins / 60);
+            if (diffHours < 24) return `${diffHours}h ago`;
+            const diffDays = Math.floor(diffHours / 24);
+            return `${diffDays}d ago`;
+        }
+
+        function renderUserSightings() {
+            const listEl = document.getElementById('user-sightings-list');
+            if (!listEl) return;
+
+            if (userSightings.length === 0) {
+                listEl.innerHTML = `
+                    <div class="bg-white rounded-2xl p-5 border border-dashed border-gray-200 text-center flex flex-col items-center gap-2">
+                        <div class="h-10 w-10 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                            <i class="ph-bold ph-binoculars text-xl"></i>
+                        </div>
+                        <p class="text-xs font-semibold text-gray-700">No personal sightings logged yet</p>
+                        <p class="text-[11px] text-gray-400">Tap "+ Log Sighting" above or scan a plant in Identify to record your own observations.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            listEl.innerHTML = userSightings.map(s => {
+                const meta = getCategoryMeta(s.category);
+                const thumbHtml = s.photo
+                    ? `<img src="${s.photo}" alt="${escapeHtml(s.name)}" class="h-12 w-12 rounded-xl object-cover shrink-0">`
+                    : `<div class="h-12 w-12 rounded-xl ${meta.badge} flex items-center justify-center shrink-0"><i class="ph-fill ${meta.icon} text-2xl"></i></div>`;
+
+                return `
+                    <div class="bg-white p-3 rounded-2xl shadow-sm border border-gray-100 flex items-center gap-3">
+                        <div onclick="openUserSightingOnMap('${escapeHtml(s.id)}')" class="flex items-center gap-3 flex-1 min-w-0 cursor-pointer">
+                            ${thumbHtml}
+                            <div class="flex-1 min-w-0">
+                                <h4 class="font-bold text-gray-800 text-sm truncate">${escapeHtml(s.name)}</h4>
+                                <p class="text-[11px] text-gray-500 truncate">${escapeHtml(s.location)} • ${formatRelativeTime(s.createdAt)}</p>
+                                ${s.notes ? `<p class="text-[11px] text-gray-400 truncate mt-0.5">${escapeHtml(s.notes)}</p>` : ''}
+                            </div>
+                        </div>
+                        <button type="button" onclick="deleteUserSighting('${escapeHtml(s.id)}')" title="Remove sighting" class="text-gray-300 hover:text-red-500 p-1.5 transition-colors shrink-0">
+                            <i class="ph-bold ph-trash text-sm"></i>
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function openSightingModal() {
+            const modal = document.getElementById('sighting-modal');
+            const err = document.getElementById('sighting-form-error');
+            if (err) err.classList.add('hidden');
+            if (modal) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+        }
+
+        function closeSightingModal() {
+            const modal = document.getElementById('sighting-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        function submitUserSighting() {
+            const cat = document.getElementById('sighting-category')?.value || 'bird';
+            const nameInput = document.getElementById('sighting-name');
+            const loc = document.getElementById('sighting-location')?.value || 'Frog Pool';
+            const notesInput = document.getElementById('sighting-notes');
+            const err = document.getElementById('sighting-form-error');
+
+            const name = (nameInput?.value || '').trim();
+            if (!name) {
+                if (err) err.classList.remove('hidden');
+                return;
+            }
+
+            userSightings.unshift({
+                id: 'sighting_' + Date.now(),
+                category: cat,
+                name,
+                location: loc,
+                notes: (notesInput?.value || '').trim(),
+                createdAt: new Date().toISOString()
+            });
+            saveUserSightings();
+
+            if (nameInput) nameInput.value = '';
+            if (notesInput) notesInput.value = '';
+            closeSightingModal();
+            switchSightingsView('mine');
+            renderUserSightings();
+        }
+
+        function deleteUserSighting(id) {
+            userSightings = userSightings.filter(s => s.id !== id);
+            saveUserSightings();
+            renderUserSightings();
+        }
+
+        let liveSightingsLoaded = false;
+
+        function switchSightingsView(view) {
+            const mineTab = document.getElementById('sightings-tab-mine');
+            const liveTab = document.getElementById('sightings-tab-live');
+            const mineList = document.getElementById('user-sightings-list');
+            const liveContainer = document.getElementById('live-sightings-container');
+
+            if (view === 'mine') {
+                if (mineTab) mineTab.className = 'flex-1 py-1.5 px-3 rounded-xl text-xs font-bold bg-white text-gray-800 shadow-sm transition-all';
+                if (liveTab) liveTab.className = 'flex-1 py-1.5 px-3 rounded-xl text-xs font-semibold text-gray-500 hover:text-gray-700 transition-all';
+                if (mineList) mineList.classList.remove('hidden');
+                if (liveContainer) {
+                    liveContainer.classList.add('hidden');
+                    liveContainer.classList.remove('flex');
+                }
+            } else {
+                if (liveTab) liveTab.className = 'flex-1 py-1.5 px-3 rounded-xl text-xs font-bold bg-white text-gray-800 shadow-sm transition-all';
+                if (mineTab) mineTab.className = 'flex-1 py-1.5 px-3 rounded-xl text-xs font-semibold text-gray-500 hover:text-gray-700 transition-all';
+                if (mineList) mineList.classList.add('hidden');
+                if (liveContainer) {
+                    liveContainer.classList.remove('hidden');
+                    liveContainer.classList.add('flex');
+                }
+                if (!liveSightingsLoaded) {
+                    fetchLiveQueensWoodSightings();
+                }
+            }
+        }
+
+        async function fetchLiveQueensWoodSightings() {
+            const listEl = document.getElementById('live-sightings-list');
+            if (!listEl) return;
+
+            listEl.innerHTML = `
+                <div class="bg-white rounded-2xl p-4 border border-gray-100 flex items-center justify-center gap-2 text-xs text-gray-500">
+                    <i class="ph-bold ph-spinner animate-spin text-base text-blue-600"></i>
+                    <span>Loading live Queen's Wood observations...</span>
+                </div>
+            `;
+
+            try {
+                const url = 'https://api.inaturalist.org/v1/observations?lat=51.5820&lng=-0.1428&radius=1.2&per_page=6&order=desc&order_by=observed_on&photos=true';
+                const res = await fetch(url);
+                if (!res.ok) throw new Error('Feed unavailable');
+                const data = await res.json();
+                const results = data.results || [];
+                liveSightingsLoaded = true;
+
+                if (results.length === 0) {
+                    listEl.innerHTML = `<div class="bg-white rounded-2xl p-4 text-xs text-gray-500 text-center">No recent public observations found nearby.</div>`;
+                    return;
+                }
+
+                liveCommunityObservations = results.map(obs => {
+                    const taxon = obs.taxon || {};
+                    const commonName = taxon.preferred_common_name || taxon.name || obs.species_guess || 'Woodland Species';
+                    const latinName = taxon.name || '';
+                    const observer = obs.user?.login || 'Visitor';
+                    const observedDate = obs.observed_on || 'Recently';
+                    const coords = (obs.geojson && Array.isArray(obs.geojson.coordinates))
+                        ? [obs.geojson.coordinates[1], obs.geojson.coordinates[0]]
+                        : [51.5820, -0.1428];
+                    const photoUrl = obs.photos?.[0]?.url ? obs.photos[0].url.replace('square', 'small') : '';
+                    const iconic = (taxon.iconic_taxon_name || '').toLowerCase();
+                    const category = iconic === 'aves' ? 'bird'
+                        : (iconic === 'insecta' || iconic === 'arachnida') ? 'insect'
+                        : iconic === 'plantae' ? 'plant'
+                        : 'mammal';
+
+                    return {
+                        commonName,
+                        latinName,
+                        observer,
+                        observedDate,
+                        coords,
+                        photoUrl,
+                        category
+                    };
+                });
+
+                listEl.innerHTML = liveCommunityObservations.map((obs, idx) => {
+                    const meta = getCategoryMeta(obs.category);
+                    const thumbHtml = obs.photoUrl
+                        ? `<img src="${escapeHtml(obs.photoUrl)}" alt="${escapeHtml(obs.commonName)}" onerror="this.style.display='none'" class="h-12 w-12 rounded-xl object-cover shrink-0">`
+                        : `<div class="h-12 w-12 rounded-xl ${meta.badge} flex items-center justify-center shrink-0"><i class="ph-fill ${meta.icon} text-2xl"></i></div>`;
+
+                    return `
+                        <div onclick="openLiveSightingOnMap(${idx})" class="bg-white p-3 rounded-2xl shadow-sm border border-gray-100 flex items-center gap-3 cursor-pointer hover:border-blue-200 transition-colors">
+                            ${thumbHtml}
+                            <div class="flex-1 min-w-0">
+                                <h4 class="font-bold text-gray-800 text-sm capitalize truncate">${escapeHtml(obs.commonName)}</h4>
+                                <p class="text-[11px] text-gray-500 truncate">Spotted by @${escapeHtml(obs.observer)} • ${escapeHtml(obs.observedDate)}</p>
+                            </div>
+                            <i class="ph-bold ph-map-pin text-emerald-600 text-base shrink-0"></i>
+                        </div>
+                    `;
+                }).join('');
+            } catch (err) {
+                listEl.innerHTML = `
+                    <div class="bg-white rounded-2xl p-4 border border-gray-100 text-xs text-gray-500 text-center">
+                        Could not load live community observations right now. Switch to <strong>My Sightings</strong> to log your own!
+                    </div>
+                `;
+            }
+        }
+
+        // --- Live Highgate / Queen's Wood Weather ---
+        async function fetchQueensWoodWeather() {
+            const tempEl = document.getElementById('weather-temp');
+            const iconEl = document.getElementById('weather-icon');
+            if (!tempEl) return;
+
+            try {
+                const res = await fetch('https://api.open-meteo.com/v1/forecast?latitude=51.5820&longitude=-0.1428&current_weather=true');
+                if (!res.ok) return;
+                const data = await res.json();
+                const current = data?.current_weather;
+                if (!current || typeof current.temperature !== 'number') return;
+
+                tempEl.textContent = `${Math.round(current.temperature)}°C`;
+                if (iconEl) {
+                    const code = Number(current.weathercode);
+                    if (code >= 51) iconEl.className = 'ph-fill ph-cloud-rain';
+                    else if (code >= 1 && code <= 3) iconEl.className = 'ph-fill ph-cloud-sun';
+                    else iconEl.className = 'ph-fill ph-sun';
+                }
+            } catch (e) {
+                // Keep default weather pill on offline/network failure
+            }
+        }
+
+        // --- Live GPS Location Services ---
+        function updateUserLocationMarker(coords, labelText, accuracyMeters = null) {
+            currentUserLocation = coords;
+            if (!userLocationMarker) return;
+
+            userLocationMarker.setLatLng(coords);
+            userLocationMarker.setPopupContent(
+                `<div class="text-xs font-bold text-blue-700">Your Location</div><div class="text-[11px] text-gray-500">${escapeHtml(labelText)}</div>`
+            );
+
+            // Show or hide the soft blue GPS accuracy halo
+            if (directionsMap) {
+                if (typeof accuracyMeters === 'number' && !Number.isNaN(accuracyMeters)) {
+                    const visualRadius = Math.max(8, Math.min(accuracyMeters, 150));
+                    if (!userAccuracyCircle) {
+                        userAccuracyCircle = L.circle(coords, {
+                            radius: visualRadius,
+                            color: '#3b82f6',
+                            weight: 1.5,
+                            opacity: 0.45,
+                            fillColor: '#3b82f6',
+                            fillOpacity: 0.12,
+                            interactive: false
+                        }).addTo(directionsMap);
+                    } else {
+                        userAccuracyCircle.setLatLng(coords);
+                        userAccuracyCircle.setRadius(visualRadius);
+                    }
+                } else if (userAccuracyCircle) {
+                    directionsMap.removeLayer(userAccuracyCircle);
+                    userAccuracyCircle = null;
+                }
+            }
+        }
+
+        function handleLiveGpsUpdate(pos) {
+            const lat = pos.coords.latitude;
+            const lon = pos.coords.longitude;
+            const accuracy = pos.coords.accuracy;
+            const heading = pos.coords.heading;
+            const statusLabel = document.getElementById('gps-status-label');
+
+            isUsingLiveGps = true;
+            const accText = typeof accuracy === 'number' && !Number.isNaN(accuracy)
+                ? `±${Math.round(accuracy)} m`
+                : 'Live';
+
+            updateUserLocationMarker([lat, lon], `Live GPS (${accText})`, accuracy);
+            if (statusLabel) {
+                statusLabel.textContent = `Live GPS active (${accText})`;
+            }
+
+            // Rotate directional arrow using GPS movement heading if device compass isn't active
+            if (!hasDeviceCompassHeading && typeof heading === 'number' && !Number.isNaN(heading)) {
+                const compassEl = document.getElementById('user-compass-arrow');
+                if (compassEl) {
+                    compassEl.style.transform = `rotate(${heading}deg)`;
+                }
+            }
+
+            // Refresh live walking estimates if the route planner or search suggestions are open
+            const planner = document.getElementById('page-route-planner');
+            if (planner && !planner.classList.contains('hidden')) {
+                updateRouteEstimate();
+            }
+            const suggestions = document.getElementById('map-search-suggestions');
+            if (suggestions && !suggestions.classList.contains('hidden')) {
+                const input = document.getElementById('map-search-input');
+                renderMapSuggestions(input ? input.value : '');
+            }
+        }
+
+        function startParkGpsTracking() {
+            const statusLabel = document.getElementById('gps-status-label');
+            if (!('geolocation' in navigator)) {
+                if (statusLabel) statusLabel.textContent = 'GPS unsupported • Pinned to Queenswood Rd Entrance';
+                return;
+            }
+
+            if (gpsWatchId !== null) {
+                navigator.geolocation.clearWatch(gpsWatchId);
+            }
+
+            if (statusLabel) statusLabel.textContent = 'Acquiring live GPS fix...';
+
+            gpsWatchId = navigator.geolocation.watchPosition(
+                handleLiveGpsUpdate,
+                (err) => {
+                    isUsingLiveGps = false;
+                    updateUserLocationMarker(FALLBACK_USER_LOCATION, 'Queenswood Road Entrance (Fallback)', null);
+                    if (statusLabel) {
+                        statusLabel.textContent = err && err.code === 1
+                            ? 'Location permission denied • Using entrance fallback'
+                            : 'GPS signal unavailable • Using entrance fallback';
+                    }
+                },
+                { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+            );
+        }
+
+        function stopParkGpsTracking() {
+            if (gpsWatchId !== null && 'geolocation' in navigator) {
+                navigator.geolocation.clearWatch(gpsWatchId);
+                gpsWatchId = null;
+            }
+            isUsingLiveGps = false;
+            updateUserLocationMarker(FALLBACK_USER_LOCATION, 'Queenswood Road Entrance', null);
+            const statusLabel = document.getElementById('gps-status-label');
+            if (statusLabel) statusLabel.textContent = 'Paused • Pinned to Queenswood Rd Entrance';
+        }
+
+        function toggleLocationServices(btn) {
+            toggleSettingSwitch(btn);
+            const enabled = btn.getAttribute('data-enabled') === 'true';
+            if (enabled) {
+                startParkGpsTracking();
+            } else {
+                stopParkGpsTracking();
+            }
+        }
+
+        // --- Settings Toggles & API Key Savers ---
+        function toggleSettingSwitch(btn) {
+            const enabled = btn.getAttribute('data-enabled') === 'true';
+            const nextState = !enabled;
+            btn.setAttribute('data-enabled', String(nextState));
+            const knob = btn.querySelector('.switch-knob');
+
+            if (nextState) {
+                btn.classList.remove('bg-gray-300');
+                btn.classList.add('bg-blue-600');
+                if (knob) {
+                    knob.classList.remove('left-1');
+                    knob.classList.add('right-1');
+                }
+            } else {
+                btn.classList.remove('bg-blue-600');
+                btn.classList.add('bg-gray-300');
+                if (knob) {
+                    knob.classList.remove('right-1');
+                    knob.classList.add('left-1');
+                }
+            }
+        }
+
+        function toggleTrailOverlayVisibility(btn) {
+            toggleSettingSwitch(btn);
+            showTrailsEnabled = btn.getAttribute('data-enabled') === 'true';
+            if (!directionsMap) return;
+
+            if (showTrailsEnabled) {
+                const graph = woodGraph || buildFallbackGraph();
+                renderTrailOverlay(graph.polylines);
+            } else if (trailOverlayLayer) {
+                directionsMap.removeLayer(trailOverlayLayer);
+            }
+        }
+
+        function savePlantNetApiKey() {
+            const input = document.getElementById('plantnet-key-input');
+            const status = document.getElementById('plantnet-save-status');
+            if (!input) return;
+            const val = input.value.trim();
+            if (val) {
+                plantNetApiKey = val;
+                safeSetStorage('qw_plantnet_key', val);
+                if (status) {
+                    status.textContent = 'Saved!';
+                    status.className = 'text-[11px] text-emerald-600 font-semibold';
+                    setTimeout(() => {
+                        status.textContent = 'Configured for European & UK flora';
+                        status.className = 'text-[11px] text-gray-400';
+                    }, 2000);
+                }
+            }
+        }
+
+        function saveCartoApiKey() {
+            const input = document.getElementById('carto-key-input');
+            const status = document.getElementById('carto-save-status');
+            if (!input) return;
+            const val = input.value.trim();
+            if (val) {
+                cartoApiKey = val;
+                safeSetStorage('qw_carto_key', val);
+                if (status) {
+                    status.classList.remove('hidden');
+                    setTimeout(() => status.classList.add('hidden'), 2000);
+                }
+            }
+        }
+
+        function restoreDefaultCartoKey() {
+            const input = document.getElementById('carto-key-input');
+            if (input) input.value = DEFAULT_CARTO_KEY;
+            saveCartoApiKey();
+        }
+
+        // --- Pl@ntNet Botanical Flora Identifier ---
+        let selectedPlantDataUrl = '';
+        let lastIdentifiedPlant = null;
+
+        function handlePlantUpload(event) {
+            const file = event.target?.files?.[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                selectedPlantDataUrl = e.target.result;
+                const previewImg = document.getElementById('image-preview');
+                const container = document.getElementById('image-preview-container');
+                const results = document.getElementById('plant-results');
+
+                if (previewImg) previewImg.src = selectedPlantDataUrl;
+                if (container) {
+                    container.classList.remove('hidden');
+                    container.classList.add('flex');
+                }
+                if (results) results.classList.add('hidden');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function resetUpload() {
+            const input = document.getElementById('plant-upload');
+            const container = document.getElementById('image-preview-container');
+            const results = document.getElementById('plant-results');
+
+            selectedPlantDataUrl = '';
+            lastIdentifiedPlant = null;
+            if (input) input.value = '';
+            if (container) {
+                container.classList.add('hidden');
+                container.classList.remove('flex');
+            }
+            if (results) results.classList.add('hidden');
+        }
+
+        function createThumbnailDataUrl(dataUrl, maxSide = 240) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxSide || h > maxSide) {
+                        if (w > h) {
+                            h = Math.round((h * maxSide) / w);
+                            w = maxSide;
+                        } else {
+                            w = Math.round((w * maxSide) / h);
+                            h = maxSide;
+                        }
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    resolve(canvas.toDataURL('image/jpeg', 0.72));
+                };
+                img.onerror = () => resolve('');
+                img.src = dataUrl;
+            });
+        }
+
+        function compressDataUrlToJpegBlob(dataUrl) {
+            return new Promise((resolve, reject) => {
+                const img = new Image();
+                img.onload = () => {
+                    const maxSide = 1024;
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxSide || h > maxSide) {
+                        if (w > h) {
+                            h = Math.round((h * maxSide) / w);
+                            w = maxSide;
+                        } else {
+                            w = Math.round((w * maxSide) / h);
+                            h = maxSide;
+                        }
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    canvas.toBlob(
+                        blob => (blob ? resolve(blob) : reject(new Error('Image conversion failed'))),
+                        'image/jpeg',
+                        0.85
+                    );
+                };
+                img.onerror = () => reject(new Error('Could not read selected image'));
+                img.src = dataUrl;
+            });
+        }
+
+        async function queryPlantNetProject(project, blob) {
+            const formData = new FormData();
+            formData.append('organs', 'auto');
+            formData.append('images', blob, 'plant.jpg');
+
+            const endpoint = `https://my-api.plantnet.org/v2/identify/${encodeURIComponent(project)}?api-key=${encodeURIComponent(plantNetApiKey)}`;
+            const response = await fetch(endpoint, {
+                method: 'POST',
+                body: formData
+            });
+
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                const msg = data.message || `HTTP ${response.status}`;
+                const err = new Error(msg);
+                err.status = response.status;
+                throw err;
+            }
+            return data;
+        }
+
+        async function identifyPlant() {
+            const btn = document.getElementById('identify-btn');
+            const results = document.getElementById('plant-results');
+            if (!btn || !results || !selectedPlantDataUrl) return;
+
+            btn.disabled = true;
+            btn.innerHTML = '<i class="ph-bold ph-spinner animate-spin"></i> Scanning with Pl@ntNet...';
+
+            try {
+                const blob = await compressDataUrlToJpegBlob(selectedPlantDataUrl);
+                let data;
+                try {
+                    data = await queryPlantNetProject('weurope', blob);
+                } catch (e) {
+                    if (e && (e.status === 401 || e.status === 403)) throw e;
+                    data = await queryPlantNetProject('all', blob);
+                }
+
+                const topMatch = data?.results?.[0];
+                if (!topMatch) {
+                    throw new Error('No matching plant species found. Try a clearer close-up of a leaf or flower.');
+                }
+
+                const scorePct = Math.round((topMatch.score || 0) * 100);
+                const sciName = topMatch.species?.scientificNameWithoutAuthor || 'Unknown species';
+                const commonNames = topMatch.species?.commonNames || [];
+                const primaryName = commonNames.length > 0 ? commonNames[0] : sciName;
+                const family = topMatch.species?.family?.scientificNameWithoutAuthor || 'Botanical specimen';
+                const altNames = commonNames.length > 1
+                    ? `Also known as: ${commonNames.slice(1, 4).join(', ')}.`
+                    : `Classified under the ${family} family.`;
+
+                lastIdentifiedPlant = {
+                    name: primaryName,
+                    latin: sciName,
+                    photoDataUrl: selectedPlantDataUrl
+                };
+
+                results.innerHTML = `
+                    <div class="bg-white rounded-3xl p-5 shadow-sm border border-green-100 flex flex-col gap-3">
+                        <div class="flex items-center justify-between">
+                            <span class="bg-green-100 text-green-800 text-xs font-bold px-3 py-1 rounded-full">${scorePct}% Match</span>
+                            <span class="text-xs text-gray-400 font-medium">Pl@ntNet Flora</span>
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-bold text-gray-800">${escapeHtml(primaryName)}</h3>
+                            <p class="text-xs italic text-gray-500">${escapeHtml(sciName)}</p>
+                        </div>
+                        <div class="bg-emerald-50/70 rounded-2xl p-3 text-xs text-emerald-900 font-medium flex items-center gap-2">
+                            <i class="ph-fill ph-tree text-emerald-600 text-base shrink-0"></i>
+                            <span>Family: ${escapeHtml(family)}</span>
+                        </div>
+                        <p class="text-xs text-gray-600 leading-relaxed">${escapeHtml(altNames)}</p>
+                        <div class="pt-2 border-t border-gray-100 flex items-center gap-2">
+                            <select id="scan-sighting-location" class="bg-gray-100 rounded-xl px-3 py-2 text-base sm:text-xs font-medium text-gray-700 outline-none flex-1">
+                                <option value="Frog Pool">Near Frog Pool</option>
+                                <option value="Queen's Wood Cafe">Near Queen's Wood Cafe</option>
+                                <option value="Queenswood Road Entrance">Queenswood Road Entrance</option>
+                                <option value="Muswell Hill Road Entrance">Muswell Hill Road Entrance</option>
+                                <option value="Wood Vale Entrance">Wood Vale Entrance</option>
+                                <option value="Connaught Gardens Entrance">Connaught Gardens Entrance</option>
+                            </select>
+                            <button type="button" id="save-scan-sighting-btn" onclick="saveIdentifiedPlantToSightings()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl text-xs font-semibold shadow-sm shrink-0 flex items-center gap-1 transition-colors">
+                                <i class="ph-bold ph-plus-circle"></i> Log Sighting
+                            </button>
+                        </div>
+                    </div>
+                `;
+                results.classList.remove('hidden');
+            } catch (err) {
+                const currentOrigin = window.location.origin;
+                const isOriginError = /origin not allowed|cors/i.test(err.message || '');
+                let extraHelp = '';
+
+                if (isOriginError) {
+                    if (currentOrigin && currentOrigin !== 'null') {
+                        extraHelp = `
+                            <div class="mt-2 pt-2 border-t border-red-200/70 flex flex-col gap-1.5">
+                                <span>Add this URL to <b>Authorized websites</b> in your <a href="https://my.plantnet.org" target="_blank" rel="noopener" class="underline font-semibold">my.plantnet.org</a> API key settings:</span>
+                                <div class="flex items-center gap-1.5 bg-white/80 rounded-xl px-2.5 py-1.5 border border-red-200">
+                                    <code class="text-[11px] font-mono text-gray-800 truncate flex-1">${escapeHtml(currentOrigin)}</code>
+                                    <button type="button" onclick="copyTextFallback('${escapeHtml(currentOrigin)}', this)" class="bg-red-600 text-white px-2.5 py-1 rounded-lg text-[10px] font-bold shrink-0">Copy</button>
+                                </div>
+                            </div>
+                        `;
+                    } else {
+                        extraHelp = `
+                            <div class="mt-2 pt-2 border-t border-red-200/70">
+                                This preview runs inside a sandboxed iframe (<code class="font-mono">Origin: null</code>), which Pl@ntNet blocks. Host the file online and add that URL to <b>Authorized websites</b> at <b>my.plantnet.org</b>.
+                            </div>
+                        `;
+                    }
+                }
+
+                results.innerHTML = `
+                    <div class="bg-red-50 rounded-3xl p-4 border border-red-100 text-xs text-red-800 leading-relaxed">
+                        <span class="font-bold">Pl@ntNet Error:</span> ${escapeHtml(err.message)}
+                        ${extraHelp}
+                    </div>
+                `;
+                results.classList.remove('hidden');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="ph-bold ph-scan"></i> Identify Again';
+            }
+        }
+
+        async function saveIdentifiedPlantToSightings() {
+            if (!lastIdentifiedPlant) return;
+            const loc = document.getElementById('scan-sighting-location')?.value || 'Frog Pool';
+            const btn = document.getElementById('save-scan-sighting-btn');
+
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="ph-bold ph-spinner animate-spin"></i> Saving...';
+            }
+
+            const thumb = lastIdentifiedPlant.photoDataUrl
+                ? await createThumbnailDataUrl(lastIdentifiedPlant.photoDataUrl, 240)
+                : '';
+
+            userSightings.unshift({
+                id: 'sighting_' + Date.now(),
+                category: 'plant',
+                name: lastIdentifiedPlant.name,
+                location: loc,
+                notes: `${lastIdentifiedPlant.latin} • Identified via Pl@ntNet`,
+                photo: thumb,
+                createdAt: new Date().toISOString()
+            });
+            saveUserSightings();
+            renderUserSightings();
+
+            if (btn) {
+                btn.classList.remove('bg-emerald-600', 'hover:bg-emerald-700');
+                btn.classList.add('bg-gray-800');
+                btn.innerHTML = '<i class="ph-bold ph-check"></i> Saved to Home';
+            }
+        }
+
+        function copyTextFallback(text, btn) {
+            const temp = document.createElement('textarea');
+            temp.value = text;
+            temp.style.position = 'fixed';
+            temp.style.opacity = '0';
+            document.body.appendChild(temp);
+            temp.select();
+            try {
+                document.execCommand('copy');
+                if (btn) {
+                    const orig = btn.textContent;
+                    btn.textContent = 'Copied!';
+                    setTimeout(() => { btn.textContent = orig; }, 1500);
+                }
+            } catch (_) {}
+            document.body.removeChild(temp);
+        }
+
+        // --- Progressive Web App (PWA) Manifest, Icon & Install Prompt ---
+        let deferredInstallPrompt = null;
+
+        function generateAppIconPng(size) {
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+
+            // Emerald rounded background
+            const r = size * 0.22;
+            ctx.fillStyle = '#16a34a';
+            ctx.beginPath();
+            ctx.moveTo(r, 0);
+            ctx.lineTo(size - r, 0);
+            ctx.quadraticCurveTo(size, 0, size, r);
+            ctx.lineTo(size, size - r);
+            ctx.quadraticCurveTo(size, size, size - r, size);
+            ctx.lineTo(r, size);
+            ctx.quadraticCurveTo(0, size, 0, size - r);
+            ctx.lineTo(0, r);
+            ctx.quadraticCurveTo(0, 0, r, 0);
+            ctx.closePath();
+            ctx.fill();
+
+            // Crisp white woodland leaf/tree emblem
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = size * 0.065;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            const cx = size * 0.5;
+            const topY = size * 0.2;
+            const botY = size * 0.58;
+            const spread = size * 0.22;
+
+            ctx.beginPath();
+            ctx.moveTo(cx, topY);
+            ctx.quadraticCurveTo(cx - spread * 1.4, size * 0.34, cx - spread, botY);
+            ctx.arc(cx, botY, spread, Math.PI, 0, true);
+            ctx.quadraticCurveTo(cx + spread * 1.4, size * 0.34, cx, topY);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(cx, size * 0.42);
+            ctx.lineTo(cx, size * 0.8);
+            ctx.stroke();
+
+            return canvas.toDataURL('image/png');
+        }
+
+        function setupPwaManifestAndIcons() {
+            const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+            if (isStandalone) {
+                const homeBanner = document.getElementById('home-install-banner');
+                const badge = document.getElementById('app-install-badge');
+                const desc = document.getElementById('app-install-desc');
+                const btn = document.getElementById('settings-install-btn');
+                if (homeBanner) homeBanner.classList.add('hidden');
+                if (badge) badge.textContent = 'Installed';
+                if (desc) desc.textContent = "You are running Queen's Wood in full-screen standalone app mode.";
+                if (btn) btn.classList.add('hidden');
+            }
+
+            try {
+                const icon192 = generateAppIconPng(192);
+                const icon512 = generateAppIconPng(512);
+                const appleLink = document.getElementById('apple-touch-icon-link');
+                if (appleLink) appleLink.href = icon192;
+
+                const manifestObj = {
+                    name: "Queen's Wood",
+                    short_name: "Queen's Wood",
+                    description: "Explore Queen's Wood in Highgate with live trail navigation, flora identification, and wildlife sightings.",
+                    start_url: window.location.href,
+                    display: "standalone",
+                    orientation: "portrait",
+                    background_color: "#ffffff",
+                    theme_color: "#16a34a",
+                    icons: [
+                        { src: icon192, sizes: "192x192", type: "image/png" },
+                        { src: icon512, sizes: "512x512", type: "image/png" }
+                    ]
+                };
+
+                const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+                const manifestLink = document.getElementById('pwa-manifest-link');
+                if (manifestLink) manifestLink.href = URL.createObjectURL(blob);
+            } catch (e) {
+                // Ignore if restricted in sandboxed preview
+            }
+        }
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+        });
+
+        async function triggerAppInstall() {
+            if (deferredInstallPrompt) {
+                deferredInstallPrompt.prompt();
+                const choice = await deferredInstallPrompt.userChoice.catch(() => null);
+                if (choice && choice.outcome === 'accepted') {
+                    deferredInstallPrompt = null;
+                    const homeBanner = document.getElementById('home-install-banner');
+                    if (homeBanner) homeBanner.classList.add('hidden');
+                }
+                return;
+            }
+            openInstallGuideModal();
+        }
+
+        function openInstallGuideModal() {
+            const modal = document.getElementById('install-guide-modal');
+            if (modal) {
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+        }
+
+        function closeInstallGuideModal() {
+            const modal = document.getElementById('install-guide-modal');
+            if (modal) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+        }
+
+        // --- Initialize Map, Data & Compass on Load ---
+        document.addEventListener('DOMContentLoaded', () => {
+            setupPwaManifestAndIcons();
+
+            // Sync saved API keys into Settings inputs
+            const pnInput = document.getElementById('plantnet-key-input');
+            const cartoInput = document.getElementById('carto-key-input');
+            if (pnInput) pnInput.value = plantNetApiKey;
+            if (cartoInput) cartoInput.value = cartoApiKey;
+
+            // Render Home sections
+            renderUserSightings();
+            renderWoodlandGuide();
+            fetchQueensWoodWeather();
+
+            // Initialize Leaflet map on default Esri World Topographic layer
+            directionsMap = L.map('directions-map', {
+                zoomControl: false,
+                attributionControl: false
+            }).setView([51.5820, -0.1428], 16);
+
+            topoTileLayer = L.tileLayer(
+                'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+                {
+                    maxZoom: 19,
+                    attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ, TomTom, Intermap, USGS, FAO, NPS, NRCAN, GeoBase, Kadaster NL, Ordnance Survey'
+                }
+            ).addTo(directionsMap);
+
+            // Close credits popover and search suggestions when tapping map
+            directionsMap.on('click', () => {
+                const pop = document.getElementById('map-credits-popover');
+                if (pop && !pop.classList.contains('hidden')) {
+                    pop.classList.add('hidden');
+                }
+                closeMapSearchSuggestions();
+            });
+
+            // Close search suggestions when tapping outside the search wrapper
+            document.addEventListener('click', (e) => {
+                const wrapper = document.getElementById('map-search-wrapper');
+                if (wrapper && !wrapper.contains(e.target)) {
+                    closeMapSearchSuggestions();
+                }
+            });
+
+            // Compass-linked navigation arrow for Your Location
+            const userLocationIcon = L.divIcon({
+                className: 'custom-map-marker',
+                html: `
+                    <div id="user-compass-arrow" class="relative flex items-center justify-center w-12 h-12 transition-transform duration-150 ease-out" style="transform: rotate(0deg); transform-origin: center;">
+                        <span class="animate-ping absolute inline-flex h-6 w-6 rounded-full bg-blue-400 opacity-40"></span>
+                        <svg viewBox="0 0 24 24" class="w-7 h-7 text-blue-600 drop-shadow-lg" fill="currentColor" stroke="white" stroke-width="2">
+                            <path d="M12 3L4.5 20.5L12 17L19.5 20.5L12 3Z" />
+                        </svg>
+                    </div>
+                `,
+                iconSize: [48, 48],
+                iconAnchor: [24, 24]
+            });
+
+            userLocationMarker = L.marker(currentUserLocation, { icon: userLocationIcon, zIndexOffset: 900 })
+                .addTo(directionsMap)
+                .bindPopup('<div class="text-xs font-bold text-blue-700">Your Location</div><div class="text-[11px] text-gray-500">Acquiring GPS...</div>');
+
+            // Start continuous real-time GPS tracking
+            startParkGpsTracking();
+
+            // Locked markers for all Queen's Wood coordinates
+            QUEEN_WOOD_LOCATIONS.forEach(loc => {
+                const customIcon = L.divIcon({
+                    className: 'custom-map-marker',
+                    html: `
+                        <div class="${loc.color} text-white w-8 h-8 rounded-full flex items-center justify-center shadow-lg border-2 border-white cursor-pointer">
+                            <i class="ph-fill ${loc.icon} text-base pointer-events-none"></i>
+                        </div>
+                    `,
+                    iconSize: [32, 32],
+                    iconAnchor: [16, 16],
+                    popupAnchor: [0, -16]
+                });
+
+                const marker = L.marker(loc.coords, {
+                    icon: customIcon,
+                    draggable: false,
+                    keyboard: false,
+                    riseOnHover: true
+                }).addTo(directionsMap);
+
+                const popupEl = document.createElement('div');
+                popupEl.style.width = '148px';
+                popupEl.innerHTML = `
+                    <div class="font-bold text-gray-800 text-xs pr-4 leading-snug">${escapeHtml(loc.name)}</div>
+                    <div class="text-[11px] text-gray-500 mb-2.5">${escapeHtml(loc.type)}</div>
+                `;
+
+                const routeBtn = document.createElement('button');
+                routeBtn.type = 'button';
+                routeBtn.className = 'w-full box-border bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold py-1.5 px-3 rounded-full shadow-sm flex items-center justify-center gap-1.5 transition-colors';
+                routeBtn.innerHTML = '<i class="ph-bold ph-navigation-arrow"></i> Route here';
+                L.DomEvent.disableClickPropagation(routeBtn);
+                routeBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    marker.closePopup();
+                    openRoutePlanner(loc.name);
+                });
+
+                popupEl.appendChild(routeBtn);
+                marker.bindPopup(popupEl, {
+                    autoPan: false,
+                    closeButton: true,
+                    offset: [0, -2],
+                    minWidth: 148,
+                    maxWidth: 180
+                });
+
+                marker.on('popupopen', () => {
+                    const popup = marker.getPopup();
+                    if (popup && popup._updateLayout && popup._updatePosition) {
+                        popup._updateLayout();
+                        popup._updatePosition();
+                    }
+                });
+
+                locationMarkers.push({ location: loc, marker });
+            });
+
+            rebuildAndRenderTrails();
+        });
+
+        // --- Device Compass Integration ---
+        let compassInitialized = false;
+        function initCompass() {
+            if (compassInitialized) return;
+            if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+                DeviceOrientationEvent.requestPermission()
+                    .then(permissionState => {
+                        if (permissionState === 'granted') {
+                            startCompassListener();
+                        }
+                    })
+                    .catch(() => {});
+            } else {
+                startCompassListener();
+            }
+            compassInitialized = true;
+        }
+
+        function startCompassListener() {
+            window.addEventListener('deviceorientation', (e) => {
+                let heading = null;
+                if (e.webkitCompassHeading !== undefined) {
+                    heading = e.webkitCompassHeading;
+                } else if (e.alpha !== null) {
+                    heading = 360 - e.alpha;
+                }
+                if (heading !== null) {
+                    hasDeviceCompassHeading = true;
+                    const compassEl = document.getElementById('user-compass-arrow');
+                    if (compassEl) {
+                        compassEl.style.transform = `rotate(${heading}deg)`;
+                    }
+                }
+            }, true);
+        }
+
+        document.addEventListener('click', initCompass, { once: true });
+        document.addEventListener('touchstart', initCompass, { once: true });
+    </script>
+</body>
+</html>
