@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="description" content="Explore Queen's Wood in Highgate with live trail navigation, flora identification, wildlife sightings, and woodland guides.">
-    <meta name="app-version" content="1.2.9">
+    <meta name="app-version" content="1.3.0">
     <meta name="theme-color" content="#ffffff">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
@@ -513,8 +513,9 @@
                     </div>
 
                     <div>
-                        <label class="text-xs font-semibold text-gray-600 block mb-1">Nearest Landmark</label>
-                        <select id="sighting-location" class="w-full bg-gray-100 rounded-xl px-3.5 py-2.5 text-base sm:text-sm font-medium text-gray-800 outline-none">
+                        <label class="text-xs font-semibold text-gray-600 block mb-1">Location</label>
+                        <select id="sighting-location" onchange="updateSightingModalGpsPreview()" class="w-full bg-gray-100 rounded-xl px-3.5 py-2.5 text-base sm:text-sm font-medium text-gray-800 outline-none">
+                            <option value="__current__">My Current Location (Live GPS)</option>
                             <option value="Frog Pool">Frog Pool</option>
                             <option value="Queen's Wood Cafe">Queen's Wood Cafe</option>
                             <option value="Queenswood Road Entrance">Queenswood Road Entrance</option>
@@ -522,6 +523,15 @@
                             <option value="Wood Vale Entrance">Wood Vale Entrance</option>
                             <option value="Connaught Gardens Entrance">Connaught Gardens Entrance</option>
                         </select>
+                        <div id="sighting-gps-indicator" class="mt-1.5 flex items-center justify-between gap-2 bg-emerald-50/90 border border-emerald-200/80 rounded-xl px-3 py-1.5 text-[11px] text-emerald-900">
+                            <span id="sighting-gps-text" class="truncate font-medium flex items-center gap-1.5">
+                                <i class="ph-fill ph-navigation-arrow text-emerald-600 shrink-0"></i>
+                                <span>Detecting GPS coordinates...</span>
+                            </span>
+                            <button type="button" onclick="refreshSightingGpsLocation()" class="text-emerald-700 hover:text-emerald-950 font-bold shrink-0 underline">
+                                Refresh
+                            </button>
+                        </div>
                     </div>
 
                     <div>
@@ -531,19 +541,15 @@
 
                     <div>
                         <label class="text-xs font-semibold text-gray-600 block mb-1">Photo (Optional)</label>
-                        <div id="sighting-photo-controls" class="flex gap-2">
-                            <label for="sighting-camera-input" class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors">
-                                <i class="ph-bold ph-camera text-emerald-600 text-base"></i> Camera
+                        <div id="sighting-photo-actions" class="flex items-center gap-2">
+                            <label for="sighting-photo-input" class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl px-3.5 py-2.5 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors">
+                                <i class="ph-bold ph-camera text-emerald-600 text-base"></i> Add Photo
                             </label>
-                            <label for="sighting-gallery-input" class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors">
-                                <i class="ph-bold ph-images text-blue-600 text-base"></i> Gallery
-                            </label>
-                            <input type="file" id="sighting-camera-input" accept="image/*" capture="environment" class="hidden" onchange="handleSightingPhotoSelect(event)">
-                            <input type="file" id="sighting-gallery-input" accept="image/*" class="hidden" onchange="handleSightingPhotoSelect(event)">
+                            <input type="file" id="sighting-photo-input" accept="image/*" capture="environment" class="hidden" onchange="handleSightingPhotoUpload(event)">
                         </div>
-                        <div id="sighting-photo-preview-wrap" class="hidden relative mt-2 h-28 w-full rounded-2xl overflow-hidden border border-gray-200">
+                        <div id="sighting-photo-preview-wrap" class="hidden relative mt-2 w-full h-28 rounded-xl overflow-hidden border border-gray-200">
                             <img id="sighting-photo-preview" src="" alt="Sighting preview" class="w-full h-full object-cover">
-                            <button type="button" onclick="clearSightingPhoto()" class="absolute top-2 right-2 bg-black/60 text-white h-7 w-7 rounded-full flex items-center justify-center text-xs">
+                            <button type="button" onclick="clearSightingPhoto()" class="absolute top-2 right-2 bg-black/65 text-white h-7 w-7 rounded-full flex items-center justify-center text-xs">
                                 <i class="ph-bold ph-x"></i>
                             </button>
                         </div>
@@ -709,7 +715,7 @@
             <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex flex-col gap-3">
                 <div class="flex items-center justify-between">
                     <span class="font-bold text-gray-800 text-sm">App Updates</span>
-                    <span id="app-version-badge" class="text-[10px] font-bold bg-gray-100 text-gray-700 px-2.5 py-0.5 rounded-full">v1.2.8</span>
+                    <span id="app-version-badge" class="text-[10px] font-bold bg-gray-100 text-gray-700 px-2.5 py-0.5 rounded-full">v1.3.0</span>
                 </div>
                 <p id="app-update-status" class="text-[11px] text-gray-500 leading-relaxed">
                     Queen's Wood checks automatically for new trails and features whenever you open the app online. Your saved sightings stay safe during updates.
@@ -863,7 +869,7 @@
         }
 
         // --- App Version, API Keys & Survey Endpoint ---
-        const APP_VERSION = '1.2.9';
+        const APP_VERSION = '1.3.0';
         const DEFAULT_PLANTNET_KEY = '2b10AwWzsi1yxZmzJmtsTaJ8iu';
         const DEFAULT_CARTO_KEY = 'cb1_5arr_1_a69c0835649c763d497668d0';
         const FORMSPREE_ENDPOINT = 'https://formspree.io/f/xyewqpwd';
@@ -885,10 +891,13 @@
         const streetRouteCache = new Map();
         const geocodePlaceCache = new Map();
         let locationMarkers = [];
+        let userSightingsLayer = null;
+        let userSightingMarkersMap = {};
+        let pendingCustomDestination = null;
         let liveCommunityObservations = [];
         let showTrailsEnabled = true;
 
-        const FALLBACK_USER_LOCATION = [51.58034, -0.14191];
+        const FALLBACK_USER_LOCATION = [51.58034, -0.14191]; // Queenswood Road Entrance fallback
         let currentUserLocation = [...FALLBACK_USER_LOCATION];
         let isUsingLiveGps = false;
         let gpsWatchId = null;
@@ -915,32 +924,68 @@
                 coords: [51.58034, -0.14191],
                 type: "South Entrance",
                 icon: "ph-signpost",
-                color: "bg-green-700"
+                color: "bg-green-700",
+                isEntrance: true
             },
             {
                 name: "Muswell Hill Road Entrance",
                 coords: [51.58110, -0.14686],
                 type: "West Entrance",
                 icon: "ph-signpost",
-                color: "bg-green-700"
+                color: "bg-green-700",
+                isEntrance: true
             },
             {
                 name: "Wood Vale Entrance",
                 coords: [51.58302, -0.13837],
                 type: "East Entrance",
                 icon: "ph-signpost",
-                color: "bg-green-700"
+                color: "bg-green-700",
+                isEntrance: true
             },
             {
                 name: "Connaught Gardens Entrance",
                 coords: [51.58390, -0.14161],
                 type: "North Entrance",
                 icon: "ph-signpost",
-                color: "bg-green-700"
+                color: "bg-green-700",
+                isEntrance: true
             }
         ];
 
-        // Exact Queen's Wood woodland footpath network (39 connected strokes)
+        const QUEEN_WOOD_ENTRANCES = QUEEN_WOOD_LOCATIONS.filter(loc => loc.isEntrance);
+
+        // Approximate perimeter polygon of Queen's Wood (Highgate)
+        const QUEEN_WOOD_POLYGON = [
+            [51.57995, -0.14360],
+            [51.58025, -0.14180],
+            [51.58025, -0.14010],
+            [51.58240, -0.13910],
+            [51.58315, -0.13815],
+            [51.58405, -0.14160],
+            [51.58340, -0.14520],
+            [51.58205, -0.14560],
+            [51.58165, -0.14695],
+            [51.58095, -0.14705],
+            [51.58065, -0.14450]
+        ];
+
+        function isPointInsideQueensWood(coords) {
+            if (!Array.isArray(coords) || coords.length < 2) return true;
+            const lat = coords[0];
+            const lon = coords[1];
+            let inside = false;
+            for (let i = 0, j = QUEEN_WOOD_POLYGON.length - 1; i < QUEEN_WOOD_POLYGON.length; j = i++) {
+                const yi = QUEEN_WOOD_POLYGON[i][0], xi = QUEEN_WOOD_POLYGON[i][1];
+                const yj = QUEEN_WOOD_POLYGON[j][0], xj = QUEEN_WOOD_POLYGON[j][1];
+                const intersect = ((yi > lat) !== (yj > lat)) &&
+                    (lon < (xj - xi) * (lat - yi) / ((yj - yi) || 1e-12) + xi);
+                if (intersect) inside = !inside;
+            }
+            return inside;
+        }
+
+        // Exact user-traced Queen's Wood woodland footpath network (39 connected strokes)
         const RAW_WOODLAND_TRAILS = [
             [[51.580083,-0.143348],[51.580117,-0.143316],[51.58015,-0.143262],[51.58017,-0.143209],[51.580217,-0.143123],[51.58025,-0.14308],[51.580263,-0.143015],[51.58029,-0.142951],[51.58031,-0.142887],[51.580323,-0.142801],[51.580337,-0.142747],[51.580357,-0.142683],[51.580383,-0.142608],[51.58039,-0.142543],[51.580417,-0.14249],[51.580443,-0.142436],[51.58047,-0.142393],[51.580483,-0.142329],[51.58051,-0.142254],[51.580523,-0.142179],[51.580537,-0.142125],[51.580557,-0.142071],[51.580583,-0.142007],[51.580603,-0.141932],[51.580617,-0.141878],[51.58063,-0.141814],[51.58065,-0.14176],[51.580683,-0.141696],[51.58071,-0.141642],[51.58073,-0.141546],[51.580743,-0.141492]],
             [[51.580557,-0.142071],[51.580593,-0.142071],[51.580633,-0.142146],[51.58066,-0.142189],[51.580673,-0.142243],[51.580683,-0.142307],[51.580697,-0.142361],[51.580707,-0.142431],[51.58071,-0.142495],[51.580713,-0.142554],[51.58072,-0.142618],[51.58072,-0.142677],[51.58072,-0.142742],[51.58072,-0.142801],[51.580713,-0.14286],[51.580707,-0.14293],[51.580707,-0.142999],[51.5807,-0.143058]],
@@ -1111,8 +1156,7 @@
                     weight: 5,
                     opacity: 0.9,
                     lineCap: 'round',
-                    lineJoin: 'round',
-                    dashArray: ''
+                    lineJoin: 'round'
                 }).addTo(trailOverlayLayer);
             });
 
@@ -1181,34 +1225,22 @@
                 });
             }
 
-            const rawCoords = [];
+            const pathCoords = [];
             let curr = endId;
             if (prev[curr] !== null || curr === startId) {
                 while (curr !== null) {
-                    rawCoords.unshift([graph.nodes[curr].lat, graph.nodes[curr].lon]);
+                    pathCoords.unshift([graph.nodes[curr].lat, graph.nodes[curr].lon]);
                     curr = prev[curr];
                 }
             }
 
-            if (rawCoords.length < 2) {
+            if (pathCoords.length < 2) {
                 const backupDist = getDistanceMeters(startCoords[0], startCoords[1], endCoords[0], endCoords[1]);
                 return { coords: [startCoords, endCoords], distanceMeters: backupDist };
             }
 
-            rawCoords.unshift(startCoords);
-            rawCoords.push(endCoords);
-
-            // Deduplicate zero-length vertices for accurate bearings & turn angles
-            const pathCoords = [rawCoords[0]];
-            for (let i = 1; i < rawCoords.length; i++) {
-                const prevPt = pathCoords[pathCoords.length - 1];
-                if (getDistanceMeters(prevPt[0], prevPt[1], rawCoords[i][0], rawCoords[i][1]) >= 1.5) {
-                    pathCoords.push(rawCoords[i]);
-                }
-            }
-            if (pathCoords.length < 2) {
-                pathCoords.push(endCoords);
-            }
+            pathCoords.unshift(startCoords);
+            pathCoords.push(endCoords);
 
             let totalDist = 0;
             for (let i = 0; i < pathCoords.length - 1; i++) {
@@ -1218,214 +1250,115 @@
             return { coords: pathCoords, distanceMeters: totalDist };
         }
 
-        // --- Hybrid Street (Outside) + Drawn Woodland Trail (Inside) Routing ---
-        const WOODLAND_BOUNDARY_POLYGON = [
-            [51.57998, -0.14345],
-            [51.58062, -0.14420],
-            [51.58110, -0.14695],
-            [51.58165, -0.14655],
-            [51.58245, -0.14515],
-            [51.58335, -0.14515],
-            [51.58398, -0.14160],
-            [51.58355, -0.14015],
-            [51.58302, -0.13825],
-            [51.58230, -0.13925],
-            [51.58130, -0.14065],
-            [51.58030, -0.14185]
-        ];
+        // --- Hybrid Street + Woodland Footpath Routing ---
+        function findBestWoodEntrance(externalCoords, targetInternalCoords) {
+            let bestEntrance = QUEEN_WOOD_ENTRANCES[0];
+            let bestTotalScore = Infinity;
 
-        function isPointInPolygon(lat, lon, polygon) {
-            let inside = false;
-            for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-                const xi = polygon[i][0], yi = polygon[i][1];
-                const xj = polygon[j][0], yj = polygon[j][1];
-                const intersect = ((yi > lon) !== (yj > lon)) &&
-                    (lat < (xj - xi) * (lon - yi) / ((yj - yi) || 1e-12) + xi);
-                if (intersect) inside = !inside;
-            }
-            return inside;
-        }
-
-        function isInsideQueensWood(coords) {
-            if (!Array.isArray(coords) || coords.length < 2) return true;
-            const [lat, lon] = coords;
-
-            if (isPointInPolygon(lat, lon, WOODLAND_BOUNDARY_POLYGON)) {
-                return true;
-            }
-
-            // Also treat points immediately on the traced woodland paths (<= 35 m) as inside
-            const graph = woodGraph || buildFallbackGraph();
-            const nearestId = findNearestGraphNode(graph, coords);
-            if (nearestId && graph.nodes[nearestId]) {
-                const d = getDistanceMeters(lat, lon, graph.nodes[nearestId].lat, graph.nodes[nearestId].lon);
-                if (d <= 35) return true;
-            }
-            return false;
-        }
-
-        function getWoodlandEntrances() {
-            return QUEEN_WOOD_LOCATIONS.filter(loc => loc.type.toLowerCase().includes('entrance'));
-        }
-
-        function estimateOutsideToInsideDistance(outsideCoords, insideCoords) {
-            const graph = woodGraph || buildFallbackGraph();
-            const entrances = getWoodlandEntrances();
-            let bestTotal = Infinity;
-            let bestEntrance = entrances[0];
-
-            entrances.forEach(ent => {
-                const roadEst = getDistanceMeters(outsideCoords[0], outsideCoords[1], ent.coords[0], ent.coords[1]) * 1.25;
-                const trailSeg = findShortestTrailPath(graph, ent.coords, insideCoords);
-                const total = roadEst + trailSeg.distanceMeters;
-                if (total < bestTotal) {
-                    bestTotal = total;
+            QUEEN_WOOD_ENTRANCES.forEach(ent => {
+                const streetDist = getDistanceMeters(externalCoords[0], externalCoords[1], ent.coords[0], ent.coords[1]);
+                const parkDist = targetInternalCoords
+                    ? getDistanceMeters(ent.coords[0], ent.coords[1], targetInternalCoords[0], targetInternalCoords[1])
+                    : 0;
+                const score = streetDist + parkDist * 0.85;
+                if (score < bestTotalScore) {
+                    bestTotalScore = score;
                     bestEntrance = ent;
                 }
             });
 
-            return { totalMeters: bestTotal, bestEntrance };
+            return bestEntrance;
         }
 
-        async function fetchStreetRoute(fromCoords, toCoords, mode = 'walk') {
-            const directDist = getDistanceMeters(fromCoords[0], fromCoords[1], toCoords[0], toCoords[1]);
-            if (directDist < 12) {
-                return { coords: [fromCoords, toCoords], distanceMeters: directDist, isRoadRouted: true };
-            }
-
-            const cacheKey = `${mode}:${fromCoords[0].toFixed(5)},${fromCoords[1].toFixed(5)}->${toCoords[0].toFixed(5)},${toCoords[1].toFixed(5)}`;
+        async function fetchStreetRouteSegment(fromCoords, toCoords, mode = 'walk') {
+            const profile = mode === 'bike' ? 'bike' : 'foot';
+            const cacheKey = `${profile}:${fromCoords[0].toFixed(5)},${fromCoords[1].toFixed(5)}->${toCoords[0].toFixed(5)},${toCoords[1].toFixed(5)}`;
             if (streetRouteCache.has(cacheKey)) {
                 return streetRouteCache.get(cacheKey);
             }
 
-            const profile = mode === 'bike' ? 'bike' : 'foot';
-            const endpoints = [
-                `https://routing.openstreetmap.de/routed-${profile}/route/v1/${profile}/${fromCoords[1]},${fromCoords[0]};${toCoords[1]},${toCoords[0]}?overview=full&geometries=geojson`,
-                `https://router.project-osrm.org/route/v1/driving/${fromCoords[1]},${fromCoords[0]};${toCoords[1]},${toCoords[0]}?overview=full&geometries=geojson`
-            ];
-
-            for (const url of endpoints) {
-                const controller = new AbortController();
-                const timer = setTimeout(() => controller.abort(), 4500);
-                try {
-                    const res = await fetch(url, { signal: controller.signal });
-                    clearTimeout(timer);
-                    if (!res.ok) continue;
-
-                    const data = await res.json();
-                    const route = data?.routes?.[0];
-                    const rawGeoCoords = route?.geometry?.coordinates;
-                    if (Array.isArray(rawGeoCoords) && rawGeoCoords.length >= 2) {
-                        const latLngs = rawGeoCoords.map(([lon, lat]) => [lat, lon]);
-                        latLngs.unshift(fromCoords);
-                        latLngs.push(toCoords);
-
-                        const result = {
-                            coords: latLngs,
-                            distanceMeters: typeof route.distance === 'number' ? route.distance : directDist * 1.25,
-                            isRoadRouted: true
-                        };
-                        streetRouteCache.set(cacheKey, result);
-                        return result;
-                    }
-                } catch (_) {
-                    clearTimeout(timer);
+            try {
+                const url = `https://router.project-osrm.org/route/v1/${profile}/${fromCoords[1]},${fromCoords[0]};${toCoords[1]},${toCoords[0]}?overview=full&geometries=geojson`;
+                const res = await fetch(url);
+                if (!res.ok) throw new Error('OSRM unavailable');
+                const data = await res.json();
+                const route = data?.routes?.[0];
+                const rawCoords = route?.geometry?.coordinates;
+                if (Array.isArray(rawCoords) && rawCoords.length >= 2) {
+                    const latLngs = rawCoords.map(pt => [pt[1], pt[0]]);
+                    latLngs.unshift(fromCoords);
+                    latLngs.push(toCoords);
+                    const result = {
+                        coords: latLngs,
+                        distanceMeters: typeof route.distance === 'number' ? route.distance : getDistanceMeters(fromCoords[0], fromCoords[1], toCoords[0], toCoords[1]),
+                        isRoadRouted: true
+                    };
+                    streetRouteCache.set(cacheKey, result);
+                    return result;
                 }
+            } catch (_) {
+                // Fallback to direct street segment if offline
             }
 
-            // Offline/network fallback if street router is unreachable
-            const fallbackResult = {
+            const fallbackDist = getDistanceMeters(fromCoords[0], fromCoords[1], toCoords[0], toCoords[1]);
+            return {
                 coords: [fromCoords, toCoords],
-                distanceMeters: directDist * 1.25,
+                distanceMeters: fallbackDist,
                 isRoadRouted: false
             };
-            return fallbackResult;
-        }
-
-        function mergeRouteSegments(segA, segB) {
-            const combined = [...segA];
-            segB.forEach(pt => {
-                const last = combined[combined.length - 1];
-                if (!last || getDistanceMeters(last[0], last[1], pt[0], pt[1]) >= 1.5) {
-                    combined.push(pt);
-                }
-            });
-            return combined;
         }
 
         async function computeHybridRoute(startCoords, endCoords, mode = 'walk') {
             const graph = woodGraph || buildFallbackGraph();
-            const startInWood = isInsideQueensWood(startCoords);
-            const endInWood = isInsideQueensWood(endCoords);
+            const startInWood = isPointInsideQueensWood(startCoords);
+            const endInWood = isPointInsideQueensWood(endCoords);
 
-            // Case 1: Both points inside Queen's Wood -> follow drawn woodland paths only
+            // Case 1: Both inside Queen's Wood -> pure drawn woodland footpath network
             if (startInWood && endInWood) {
-                const trailRes = findShortestTrailPath(graph, startCoords, endCoords);
+                const trail = findShortestTrailPath(graph, startCoords, endCoords);
                 return {
-                    coords: trailRes.coords,
-                    roadCoords: [],
-                    trailCoords: trailRes.coords,
-                    distanceMeters: trailRes.distanceMeters,
-                    gateway: null,
-                    routeType: 'woodland'
+                    coords: trail.coords,
+                    distanceMeters: trail.distanceMeters,
+                    usesRoads: false,
+                    gateways: []
                 };
             }
 
-            // Case 2: Start is outside Queen's Wood, Destination is inside -> roads to best entrance + drawn woodland paths
+            // Case 2: Outside Queen's Wood -> Inside Queen's Wood
             if (!startInWood && endInWood) {
-                const entrances = getWoodlandEntrances();
-                const ranked = entrances.map(ent => {
-                    const trailPart = findShortestTrailPath(graph, ent.coords, endCoords);
-                    const estRoad = getDistanceMeters(startCoords[0], startCoords[1], ent.coords[0], ent.coords[1]) * 1.22;
-                    return { ent, trailPart, estTotal: estRoad + trailPart.distanceMeters };
-                }).sort((a, b) => a.estTotal - b.estTotal);
-
-                const chosen = ranked[0];
-                const roadPart = await fetchStreetRoute(startCoords, chosen.ent.coords, mode);
-                const merged = mergeRouteSegments(roadPart.coords, chosen.trailPart.coords);
-
+                const entryGate = findBestWoodEntrance(startCoords, endCoords);
+                const roadLeg = await fetchStreetRouteSegment(startCoords, entryGate.coords, mode);
+                const trailLeg = findShortestTrailPath(graph, entryGate.coords, endCoords);
+                const combinedCoords = [...roadLeg.coords, ...trailLeg.coords.slice(1)];
                 return {
-                    coords: merged,
-                    roadCoords: roadPart.coords,
-                    trailCoords: chosen.trailPart.coords,
-                    distanceMeters: roadPart.distanceMeters + chosen.trailPart.distanceMeters,
-                    gateway: chosen.ent,
-                    routeType: 'hybrid-enter'
+                    coords: combinedCoords,
+                    distanceMeters: roadLeg.distanceMeters + trailLeg.distanceMeters,
+                    usesRoads: true,
+                    gateways: [entryGate]
                 };
             }
 
-            // Case 3: Start is inside Queen's Wood, Destination is outside -> drawn woodland paths to best entrance + roads
+            // Case 3: Inside Queen's Wood -> Outside Queen's Wood
             if (startInWood && !endInWood) {
-                const entrances = getWoodlandEntrances();
-                const ranked = entrances.map(ent => {
-                    const trailPart = findShortestTrailPath(graph, startCoords, ent.coords);
-                    const estRoad = getDistanceMeters(ent.coords[0], ent.coords[1], endCoords[0], endCoords[1]) * 1.22;
-                    return { ent, trailPart, estTotal: trailPart.distanceMeters + estRoad };
-                }).sort((a, b) => a.estTotal - b.estTotal);
-
-                const chosen = ranked[0];
-                const roadPart = await fetchStreetRoute(chosen.ent.coords, endCoords, mode);
-                const merged = mergeRouteSegments(chosen.trailPart.coords, roadPart.coords);
-
+                const exitGate = findBestWoodEntrance(endCoords, startCoords);
+                const trailLeg = findShortestTrailPath(graph, startCoords, exitGate.coords);
+                const roadLeg = await fetchStreetRouteSegment(exitGate.coords, endCoords, mode);
+                const combinedCoords = [...trailLeg.coords, ...roadLeg.coords.slice(1)];
                 return {
-                    coords: merged,
-                    roadCoords: roadPart.coords,
-                    trailCoords: chosen.trailPart.coords,
-                    distanceMeters: chosen.trailPart.distanceMeters + roadPart.distanceMeters,
-                    gateway: chosen.ent,
-                    routeType: 'hybrid-exit'
+                    coords: combinedCoords,
+                    distanceMeters: trailLeg.distanceMeters + roadLeg.distanceMeters,
+                    usesRoads: true,
+                    gateways: [exitGate]
                 };
             }
 
-            // Case 4: Both points outside Queen's Wood -> follow roads
-            const roadOnly = await fetchStreetRoute(startCoords, endCoords, mode);
+            // Case 4: Both outside Queen's Wood -> street routing
+            const roadLeg = await fetchStreetRouteSegment(startCoords, endCoords, mode);
             return {
-                coords: roadOnly.coords,
-                roadCoords: roadOnly.coords,
-                trailCoords: [],
-                distanceMeters: roadOnly.distanceMeters,
-                gateway: null,
-                routeType: 'road'
+                coords: roadLeg.coords,
+                distanceMeters: roadLeg.distanceMeters,
+                usesRoads: true,
+                gateways: []
             };
         }
 
@@ -1458,11 +1391,8 @@
                 activeNav.classList.add('text-blue-600');
             }
 
-            if (tabName === 'directions') {
-                initDirectionsMap();
-                if (directionsMap) {
-                    setTimeout(() => directionsMap.invalidateSize(true), 100);
-                }
+            if (tabName === 'directions' && directionsMap) {
+                setTimeout(() => directionsMap.invalidateSize(true), 80);
             }
         }
 
@@ -1535,10 +1465,8 @@
             }
 
             listEl.innerHTML = matches.map(loc => {
-                const distMeters = isInsideQueensWood(currentUserLocation)
-                    ? findShortestTrailPath(graph, currentUserLocation, loc.coords).distanceMeters
-                    : estimateOutsideToInsideDistance(currentUserLocation, loc.coords).totalMeters;
-                const walkMins = Math.max(1, Math.round(distMeters / 75));
+                const routeInfo = findShortestTrailPath(graph, currentUserLocation, loc.coords);
+                const walkMins = Math.max(1, Math.round(routeInfo.distanceMeters / 75));
                 const safeNameAttr = escapeHtml(loc.name);
 
                 return `
@@ -1635,7 +1563,7 @@
             );
             if (entry && directionsMap) {
                 setTimeout(() => {
-                    directionsMap.invalidateSize();
+                    directionsMap.invalidateSize(true);
                     directionsMap.setView(entry.location.coords, 17, { animate: true });
                     entry.marker.openPopup();
                 }, 120);
@@ -1645,7 +1573,18 @@
         function openUserSightingOnMap(sightingId) {
             const sighting = userSightings.find(s => s.id === sightingId);
             if (!sighting) return;
-            focusWoodLocation(sighting.location);
+            const coords = getSightingCoordinates(sighting);
+            switchTab('directions');
+            if (directionsMap && coords) {
+                setTimeout(() => {
+                    directionsMap.invalidateSize(true);
+                    directionsMap.setView(coords, 18, { animate: true });
+                    const marker = userSightingMarkersMap[sightingId];
+                    if (marker) {
+                        marker.openPopup();
+                    }
+                }, 120);
+            }
         }
 
         function openLiveSightingOnMap(idx) {
@@ -1653,7 +1592,7 @@
             if (!obs || !directionsMap) return;
             switchTab('directions');
             setTimeout(() => {
-                directionsMap.invalidateSize();
+                directionsMap.invalidateSize(true);
                 directionsMap.setView(obs.coords, 17, { animate: true });
                 L.popup()
                     .setLatLng(obs.coords)
@@ -1662,17 +1601,198 @@
             }, 120);
         }
 
-        // --- Route Planner & Google Maps-Style Turn-by-Turn Trail Guidance ---
+        // --- Google Maps-Style Turn-by-Turn Calculation & Top Bar ---
+        function computeBearingDegrees(fromCoords, toCoords) {
+            const lat1 = fromCoords[0] * Math.PI / 180;
+            const lat2 = toCoords[0] * Math.PI / 180;
+            const dLon = (toCoords[1] - fromCoords[1]) * Math.PI / 180;
+            const y = Math.sin(dLon) * Math.cos(lat2);
+            const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
+            const brng = Math.atan2(y, x) * 180 / Math.PI;
+            return (brng + 360) % 360;
+        }
+
+        function bearingToCardinal(deg) {
+            const dirs = ['North', 'North-East', 'East', 'South-East', 'South', 'South-West', 'West', 'North-West'];
+            return dirs[Math.round(deg / 45) % 8];
+        }
+
+        function classifyTurnAngle(deltaDeg) {
+            let diff = ((deltaDeg + 540) % 360) - 180;
+            const absDiff = Math.abs(diff);
+            if (absDiff < 24) return { type: 'straight', label: 'Continue straight' };
+            if (absDiff > 145) return { type: 'uturn', label: 'Make a U-turn' };
+            if (diff < 0) {
+                if (absDiff < 55) return { type: 'slight-left', label: 'Bear left' };
+                if (absDiff > 115) return { type: 'sharp-left', label: 'Turn sharp left' };
+                return { type: 'left', label: 'Turn left' };
+            } else {
+                if (absDiff < 55) return { type: 'slight-right', label: 'Bear right' };
+                if (absDiff > 115) return { type: 'sharp-right', label: 'Turn sharp right' };
+                return { type: 'right', label: 'Turn right' };
+            }
+        }
+
+        function getTurnArrowSvg(turnType, sizeClass = 'w-8 h-8') {
+            switch (turnType) {
+                case 'left':
+                case 'sharp-left':
+                    return `<svg viewBox="0 0 24 24" class="${sizeClass}" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M17 20v-7a3 3 0 0 0-3-3H6"/><path d="M10 6l-4 4 4 4"/></svg>`;
+                case 'slight-left':
+                    return `<svg viewBox="0 0 24 24" class="${sizeClass}" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 20v-5l-7-9"/><path d="M8 12V6h6"/></svg>`;
+                case 'right':
+                case 'sharp-right':
+                    return `<svg viewBox="0 0 24 24" class="${sizeClass}" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 20v-7a3 3 0 0 1 3-3h8"/><path d="M14 6l4 4-4 4"/></svg>`;
+                case 'slight-right':
+                    return `<svg viewBox="0 0 24 24" class="${sizeClass}" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 20v-5l7-9"/><path d="M16 12V6h-6"/></svg>`;
+                case 'uturn':
+                    return `<svg viewBox="0 0 24 24" class="${sizeClass}" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 20V9a4 4 0 0 0-8 0v8"/><path d="M5 14l3 3 3-3"/></svg>`;
+                case 'arrive':
+                    return `<svg viewBox="0 0 24 24" class="${sizeClass}" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>`;
+                default:
+                    return `<svg viewBox="0 0 24 24" class="${sizeClass}" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/></svg>`;
+            }
+        }
+
+        function buildTurnStepsFromCoords(coords, destinationName, gateway) {
+            if (!Array.isArray(coords) || coords.length < 2) return [];
+            const clean = [coords[0]];
+            for (let i = 1; i < coords.length; i++) {
+                const prev = clean[clean.length - 1];
+                if (getDistanceMeters(prev[0], prev[1], coords[i][0], coords[i][1]) >= 2) {
+                    clean.push(coords[i]);
+                }
+            }
+            if (clean.length < 2) return [];
+
+            const steps = [];
+            let segDist = 0;
+            let prevBearing = computeBearingDegrees(clean[0], clean[1]);
+            const initialDir = bearingToCardinal(prevBearing);
+            const startsInWood = isPointInsideQueensWood(clean[0]);
+            let currentInstruction = startsInWood
+                ? `Head ${initialDir.toLowerCase()} on woodland path`
+                : `Head ${initialDir.toLowerCase()} toward ${gateway ? gateway.name : destinationName}`;
+            let currentTurnType = 'straight';
+
+            for (let i = 1; i < clean.length - 1; i++) {
+                segDist += getDistanceMeters(clean[i - 1][0], clean[i - 1][1], clean[i][0], clean[i][1]);
+                const nextBearing = computeBearingDegrees(clean[i], clean[i + 1]);
+                const turn = classifyTurnAngle(nextBearing - prevBearing);
+                const nearGateway = gateway && getDistanceMeters(clean[i][0], clean[i][1], gateway.coords[0], gateway.coords[1]) < 18;
+
+                if ((turn.type !== 'straight' && segDist >= 15) || nearGateway) {
+                    const nextInstr = nearGateway
+                        ? (isPointInsideQueensWood(clean[i + 1])
+                            ? `Enter Queen's Wood at ${gateway.name}`
+                            : `Exit via ${gateway.name} onto street`)
+                        : `${turn.label} onto ${isPointInsideQueensWood(clean[i + 1]) ? 'woodland path' : 'road'}`;
+                    steps.push({
+                        point: clean[i],
+                        distanceToTurn: segDist,
+                        turnType: currentTurnType,
+                        nextTurnType: nearGateway ? 'straight' : turn.type,
+                        instruction: currentInstruction,
+                        nextInstruction: nextInstr,
+                        heading: bearingToCardinal(prevBearing)
+                    });
+                    segDist = 0;
+                    currentTurnType = nearGateway ? 'straight' : turn.type;
+                    currentInstruction = nextInstr;
+                }
+                prevBearing = nextBearing;
+            }
+
+            segDist += getDistanceMeters(clean[clean.length - 2][0], clean[clean.length - 2][1], clean[clean.length - 1][0], clean[clean.length - 1][1]);
+            steps.push({
+                point: clean[clean.length - 1],
+                distanceToTurn: segDist,
+                turnType: currentTurnType,
+                nextTurnType: 'arrive',
+                instruction: currentInstruction,
+                nextInstruction: `Arrive at ${destinationName}`,
+                heading: bearingToCardinal(prevBearing)
+            });
+
+            return steps;
+        }
+
+        function updateTurnByTurnTopBar() {
+            const topBar = document.getElementById('nav-directions-topbar');
+            const searchWrapper = document.getElementById('map-search-wrapper');
+            const creditsWrapper = document.getElementById('map-credits-wrapper');
+            if (!topBar || !activeRouteCoords || activeRouteCoords.length < 2) return;
+
+            const steps = buildTurnStepsFromCoords(activeRouteCoords, activeRouteDestination || 'Destination', activeRouteGateway);
+            if (steps.length === 0) return;
+
+            // Find closest upcoming turn step based on user's current position
+            let activeStep = steps[0];
+            let distToStep = getDistanceMeters(currentUserLocation[0], currentUserLocation[1], activeStep.point[0], activeStep.point[1]);
+
+            for (let i = 0; i < steps.length; i++) {
+                const d = getDistanceMeters(currentUserLocation[0], currentUserLocation[1], steps[i].point[0], steps[i].point[1]);
+                if (d > 10 || i === steps.length - 1) {
+                    activeStep = steps[i];
+                    distToStep = i === 0 ? Math.min(d, activeStep.distanceToTurn) : d;
+                    break;
+                }
+            }
+
+            const distLabel = distToStep >= 1000
+                ? `${(distToStep / 1000).toFixed(1)} km`
+                : `${Math.max(5, Math.round(distToStep))} m`;
+
+            const arrowBox = document.getElementById('nav-turn-arrow-box');
+            const distEl = document.getElementById('nav-turn-distance');
+            const headingEl = document.getElementById('nav-travel-heading');
+            const instrEl = document.getElementById('nav-turn-instruction');
+            const thenPill = document.getElementById('nav-then-pill');
+            const thenArrow = document.getElementById('nav-then-arrow');
+
+            if (arrowBox) arrowBox.innerHTML = getTurnArrowSvg(activeStep.nextTurnType || activeStep.turnType, 'w-8 h-8 text-white');
+            if (distEl) distEl.textContent = distLabel;
+            if (headingEl) headingEl.textContent = activeStep.heading;
+            if (instrEl) instrEl.textContent = activeStep.nextInstruction || activeStep.instruction;
+
+            const currentIndex = steps.indexOf(activeStep);
+            const followingStep = currentIndex >= 0 && currentIndex + 1 < steps.length ? steps[currentIndex + 1] : null;
+            if (thenPill && thenArrow) {
+                if (followingStep) {
+                    thenArrow.innerHTML = getTurnArrowSvg(followingStep.nextTurnType || followingStep.turnType, 'w-4 h-4 text-white');
+                    thenPill.classList.remove('hidden');
+                    thenPill.classList.add('flex');
+                } else {
+                    thenPill.classList.add('hidden');
+                    thenPill.classList.remove('flex');
+                }
+            }
+
+            topBar.classList.remove('hidden');
+            topBar.classList.add('flex');
+            if (searchWrapper) searchWrapper.classList.add('hidden');
+            if (creditsWrapper) creditsWrapper.classList.add('hidden');
+        }
+
+        // --- Route Planner & Custom Dropdown Pickers ---
         let selectedTravelMode = 'walk';
 
         function resolveWoodlandPlace(label) {
             const cleaned = (label || '').trim().toLowerCase();
+            if (pendingCustomDestination && pendingCustomDestination.name.toLowerCase() === cleaned) {
+                return pendingCustomDestination;
+            }
             if (!cleaned || cleaned === 'your location' || cleaned === 'current location' || cleaned === 'my location') {
                 return { name: 'Your Location', coords: currentUserLocation };
             }
 
             const exact = QUEEN_WOOD_LOCATIONS.find(loc => loc.name.toLowerCase() === cleaned);
             if (exact) return exact;
+
+            const matchingSighting = userSightings.find(s => s.name.toLowerCase() === cleaned);
+            if (matchingSighting) {
+                return { name: matchingSighting.name, coords: getSightingCoordinates(matchingSighting) };
+            }
 
             const partial = QUEEN_WOOD_LOCATIONS.find(
                 loc =>
@@ -1688,12 +1808,20 @@
         async function resolveWoodlandPlaceAsync(label) {
             const cleaned = (label || '').trim();
             const lower = cleaned.toLowerCase();
+            if (pendingCustomDestination && pendingCustomDestination.name.toLowerCase() === lower) {
+                return pendingCustomDestination;
+            }
             if (!lower || lower === 'your location' || lower === 'current location' || lower === 'my location') {
                 return { name: 'Your Location', coords: currentUserLocation };
             }
 
             const exact = QUEEN_WOOD_LOCATIONS.find(loc => loc.name.toLowerCase() === lower);
             if (exact) return exact;
+
+            const matchingSighting = userSightings.find(s => s.name.toLowerCase() === lower);
+            if (matchingSighting) {
+                return { name: matchingSighting.name, coords: getSightingCoordinates(matchingSighting) };
+            }
 
             const partial = QUEEN_WOOD_LOCATIONS.find(
                 loc =>
@@ -1708,25 +1836,89 @@
             }
 
             try {
-                const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=gb&viewbox=-0.25,51.63,-0.05,51.50&q=${encodeURIComponent(cleaned + ', London')}`;
+                const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&viewbox=-0.22,51.62,-0.08,51.54&q=${encodeURIComponent(cleaned + ', London')}`;
                 const res = await fetch(url);
                 if (res.ok) {
                     const items = await res.json();
                     if (Array.isArray(items) && items.length > 0) {
-                        const resolved = {
+                        const place = {
                             name: cleaned,
                             coords: [parseFloat(items[0].lat), parseFloat(items[0].lon)]
                         };
-                        geocodePlaceCache.set(lower, resolved);
-                        return resolved;
+                        geocodePlaceCache.set(lower, place);
+                        return place;
                     }
                 }
             } catch (_) {}
 
-            return resolveWoodlandPlace(label);
+            return { name: 'Frog Pool', coords: [51.58179, -0.14290] };
         }
 
-        function openRoutePlanner(destinationName) {
+        function getPlannerCandidatePlaces(queryText) {
+            const q = (queryText || '').trim().toLowerCase();
+            const allPlaces = [
+                { name: 'Your Location', type: isUsingLiveGps ? 'Live GPS Position' : 'Queenswood Road Entrance', icon: 'ph-navigation-arrow', color: 'bg-blue-600' },
+                ...QUEEN_WOOD_LOCATIONS,
+                ...userSightings.slice(0, 5).map(s => ({
+                    name: s.name,
+                    type: `Sighting • ${s.location}`,
+                    icon: getCategoryMeta(s.category).icon,
+                    color: 'bg-emerald-600'
+                }))
+            ];
+            if (!q) return allPlaces;
+            return allPlaces.filter(p => p.name.toLowerCase().includes(q) || (p.type || '').toLowerCase().includes(q));
+        }
+
+        function openPlannerDropdown(field) {
+            const otherField = field === 'start' ? 'end' : 'start';
+            closePlannerDropdown(otherField);
+            const input = document.getElementById('route-' + field);
+            const dropdown = document.getElementById('route-' + field + '-dropdown');
+            if (!dropdown) return;
+
+            const candidates = getPlannerCandidatePlaces(input ? input.value : '');
+            if (candidates.length === 0) {
+                dropdown.classList.add('hidden');
+                return;
+            }
+
+            dropdown.innerHTML = candidates.map(item => `
+                <button type="button" onclick="selectPlannerPlace('${field}', this.dataset.place)" data-place="${escapeHtml(item.name)}" class="w-full px-3.5 py-2.5 flex items-center gap-2.5 text-left hover:bg-blue-50 transition-colors">
+                    <div class="h-7 w-7 rounded-full ${item.color} text-white flex items-center justify-center shrink-0">
+                        <i class="ph-fill ${item.icon} text-xs"></i>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <p class="text-xs font-bold text-gray-800 truncate">${escapeHtml(item.name)}</p>
+                        <p class="text-[10px] text-gray-500 truncate">${escapeHtml(item.type || '')}</p>
+                    </div>
+                </button>
+            `).join('');
+
+            dropdown.classList.remove('hidden');
+        }
+
+        function closePlannerDropdown(field) {
+            const dropdown = document.getElementById('route-' + field + '-dropdown');
+            if (dropdown) dropdown.classList.add('hidden');
+        }
+
+        function handlePlannerInput(field) {
+            openPlannerDropdown(field);
+            updateRouteEstimate();
+        }
+
+        function selectPlannerPlace(field, placeName) {
+            const input = document.getElementById('route-' + field);
+            if (input) input.value = placeName;
+            closePlannerDropdown(field);
+            updateRouteEstimate();
+        }
+
+        function openRoutePlanner(destinationName, customCoords = null) {
+            pendingCustomDestination = (destinationName && Array.isArray(customCoords) && customCoords.length === 2)
+                ? { name: destinationName, coords: [...customCoords] }
+                : null;
             switchTab('directions');
             const planner = document.getElementById('page-route-planner');
             const startInput = document.getElementById('route-start');
@@ -1738,7 +1930,6 @@
             if (endInput && destinationName) {
                 endInput.value = destinationName;
             }
-            closePlannerDropdowns();
             if (planner) {
                 planner.classList.remove('hidden');
                 planner.classList.add('flex');
@@ -1747,79 +1938,23 @@
         }
 
         function closeRoutePlanner() {
-            closePlannerDropdowns();
+            closePlannerDropdown('start');
+            closePlannerDropdown('end');
             const planner = document.getElementById('page-route-planner');
             if (planner) {
                 planner.classList.add('hidden');
                 planner.classList.remove('flex');
             }
-        }
-
-        function openPlannerDropdown(field) {
-            closePlannerDropdowns();
-            renderPlannerDropdown(field);
-            const drop = document.getElementById(`route-${field}-dropdown`);
-            if (drop) drop.classList.remove('hidden');
-        }
-
-        function closePlannerDropdowns() {
-            ['start', 'end'].forEach(f => {
-                const d = document.getElementById(`route-${f}-dropdown`);
-                if (d) d.classList.add('hidden');
-            });
-        }
-
-        function handlePlannerInput(field) {
-            renderPlannerDropdown(field);
-            const drop = document.getElementById(`route-${field}-dropdown`);
-            if (drop) drop.classList.remove('hidden');
-            updateRouteEstimate();
-        }
-
-        function renderPlannerDropdown(field) {
-            const input = document.getElementById(`route-${field}`);
-            const drop = document.getElementById(`route-${field}-dropdown`);
-            if (!drop) return;
-
-            const query = (input?.value || '').trim().toLowerCase();
-            const allOptions = [
-                { name: 'Your Location', type: 'Current GPS position', icon: 'ph-navigation-arrow', color: 'bg-blue-600' },
-                ...QUEEN_WOOD_LOCATIONS
-            ];
-
-            const matches = query && query !== 'your location'
-                ? allOptions.filter(opt => opt.name.toLowerCase().includes(query) || opt.type.toLowerCase().includes(query))
-                : allOptions;
-
-            if (matches.length === 0) {
-                drop.innerHTML = `<div class="px-3.5 py-2.5 text-xs text-gray-500">No matching places</div>`;
-                return;
+            if (directionsMap) {
+                setTimeout(() => directionsMap.invalidateSize(true), 80);
             }
-
-            drop.innerHTML = matches.map(opt => `
-                <button type="button" onclick="selectPlannerPlace('${field}', this.dataset.place)" data-place="${escapeHtml(opt.name)}" class="w-full px-3.5 py-2.5 flex items-center gap-2.5 hover:bg-blue-50 text-left transition-colors">
-                    <div class="h-7 w-7 rounded-full ${opt.color} text-white flex items-center justify-center shrink-0">
-                        <i class="ph-fill ${opt.icon} text-xs"></i>
-                    </div>
-                    <div class="min-w-0 flex-1">
-                        <p class="text-xs font-bold text-gray-800 truncate">${escapeHtml(opt.name)}</p>
-                        <p class="text-[10px] text-gray-500 truncate">${escapeHtml(opt.type)}</p>
-                    </div>
-                </button>
-            `).join('');
-        }
-
-        function selectPlannerPlace(field, placeName) {
-            const input = document.getElementById(`route-${field}`);
-            if (input) input.value = placeName;
-            closePlannerDropdowns();
-            updateRouteEstimate();
         }
 
         function setStartLocation(name) {
             const startInput = document.getElementById('route-start');
             if (startInput) {
                 startInput.value = name;
+                closePlannerDropdown('start');
                 updateRouteEstimate();
             }
         }
@@ -1840,49 +1975,18 @@
             const bikeBtn = document.getElementById('mode-btn-bike');
             const walkIcon = document.getElementById('mode-icon-walk');
             const bikeIcon = document.getElementById('mode-icon-bike');
-            const walkTime = document.getElementById('route-mode-walk-time');
-            const bikeTime = document.getElementById('route-mode-bike-time');
 
             if (selectedTravelMode === 'walk') {
-                if (walkBtn) {
-                    walkBtn.classList.remove('text-gray-400', 'hover:text-gray-600');
-                    walkBtn.classList.add('text-blue-600');
-                }
-                if (walkIcon) walkIcon.classList.add('bg-blue-100');
-                if (walkTime) {
-                    walkTime.classList.remove('font-medium');
-                    walkTime.classList.add('font-bold');
-                }
-                if (bikeBtn) {
-                    bikeBtn.classList.remove('text-blue-600');
-                    bikeBtn.classList.add('text-gray-400', 'hover:text-gray-600');
-                }
-                if (bikeIcon) bikeIcon.classList.remove('bg-blue-100');
-                if (bikeTime) {
-                    bikeTime.classList.remove('font-bold');
-                    bikeTime.classList.add('font-medium');
-                }
+                if (walkBtn) walkBtn.className = 'flex flex-col items-center text-blue-600 transition-colors';
+                if (walkIcon) walkIcon.className = 'bg-blue-100 p-2 rounded-full mb-1';
+                if (bikeBtn) bikeBtn.className = 'flex flex-col items-center text-gray-400 hover:text-gray-600 transition-colors';
+                if (bikeIcon) bikeIcon.className = 'p-2 rounded-full mb-1';
             } else {
-                if (bikeBtn) {
-                    bikeBtn.classList.remove('text-gray-400', 'hover:text-gray-600');
-                    bikeBtn.classList.add('text-blue-600');
-                }
-                if (bikeIcon) bikeIcon.classList.add('bg-blue-100');
-                if (bikeTime) {
-                    bikeTime.classList.remove('font-medium');
-                    bikeTime.classList.add('font-bold');
-                }
-                if (walkBtn) {
-                    walkBtn.classList.remove('text-blue-600');
-                    walkBtn.classList.add('text-gray-400', 'hover:text-gray-600');
-                }
-                if (walkIcon) walkIcon.classList.remove('bg-blue-100');
-                if (walkTime) {
-                    walkTime.classList.remove('font-bold');
-                    walkTime.classList.add('font-medium');
-                }
+                if (bikeBtn) bikeBtn.className = 'flex flex-col items-center text-blue-600 transition-colors';
+                if (bikeIcon) bikeIcon.className = 'bg-blue-100 p-2 rounded-full mb-1';
+                if (walkBtn) walkBtn.className = 'flex flex-col items-center text-gray-400 hover:text-gray-600 transition-colors';
+                if (walkIcon) walkIcon.className = 'p-2 rounded-full mb-1';
             }
-
             updateRouteEstimate();
         }
 
@@ -1890,13 +1994,8 @@
             const seq = ++routeEstimateSeq;
             const startText = document.getElementById('route-start')?.value || 'Your Location';
             const endText = document.getElementById('route-end')?.value || 'Frog Pool';
-            const distLabel = document.getElementById('route-distance-label');
-            if (distLabel) distLabel.textContent = 'Calculating route...';
-
-            const [startPlace, endPlace] = await Promise.all([
-                resolveWoodlandPlaceAsync(startText),
-                resolveWoodlandPlaceAsync(endText)
-            ]);
+            const startPlace = await resolveWoodlandPlaceAsync(startText);
+            const endPlace = await resolveWoodlandPlaceAsync(endText);
             if (seq !== routeEstimateSeq) return;
 
             const result = await computeHybridRoute(startPlace.coords, endPlace.coords, selectedTravelMode);
@@ -1907,188 +2006,19 @@
             const distText = result.distanceMeters >= 1000
                 ? `${(result.distanceMeters / 1000).toFixed(2)} km`
                 : `${Math.round(result.distanceMeters)} m`;
+            const routeKind = result.usesRoads
+                ? (result.gateways.length > 0 ? `Roads via ${result.gateways[0].name} & forest trails` : 'Street route')
+                : 'Woodland footpath route';
 
             const walkLabel = document.getElementById('route-mode-walk-time');
             const bikeLabel = document.getElementById('route-mode-bike-time');
             const durLabel = document.getElementById('route-duration-label');
-
-            let routeDesc = 'Woodland footpath route';
-            if (result.routeType === 'hybrid-enter' && result.gateway) {
-                routeDesc = `Roads + trail via ${result.gateway.name}`;
-            } else if (result.routeType === 'hybrid-exit' && result.gateway) {
-                routeDesc = `Trail + roads via ${result.gateway.name}`;
-            } else if (result.routeType === 'road') {
-                routeDesc = 'Street & footpath route';
-            }
+            const distLabel = document.getElementById('route-distance-label');
 
             if (walkLabel) walkLabel.textContent = `${walkMins} min`;
             if (bikeLabel) bikeLabel.textContent = `${bikeMins} min`;
             if (durLabel) durLabel.textContent = selectedTravelMode === 'bike' ? `${bikeMins} min` : `${walkMins} min`;
-            if (distLabel) distLabel.textContent = `${distText} • ${routeDesc}`;
-        }
-
-        function computeBearingDegrees(lat1, lon1, lat2, lon2) {
-            const toRad = d => d * Math.PI / 180;
-            const toDeg = r => r * 180 / Math.PI;
-            const phi1 = toRad(lat1);
-            const phi2 = toRad(lat2);
-            const dLambda = toRad(lon2 - lon1);
-            const y = Math.sin(dLambda) * Math.cos(phi2);
-            const x = Math.cos(phi1) * Math.sin(phi2) - Math.sin(phi1) * Math.cos(phi2) * Math.cos(dLambda);
-            return (toDeg(Math.atan2(y, x)) + 360) % 360;
-        }
-
-        function getCardinalDirection(deg) {
-            const dirs = ['North', 'Northeast', 'East', 'Southeast', 'South', 'Southwest', 'West', 'Northwest'];
-            return dirs[Math.round(deg / 45) % 8];
-        }
-
-        function getTurnArrowSvg(turnType, sizeClass = 'w-8 h-8') {
-            switch (turnType) {
-                case 'left':
-                    return `<svg viewBox="0 0 24 24" class="${sizeClass}" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 20v-7a3 3 0 0 0-3-3H6"/><path d="M10 6l-4 4 4 4"/></svg>`;
-                case 'slight-left':
-                    return `<svg viewBox="0 0 24 24" class="${sizeClass}" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 20v-6.5a3 3 0 0 0-.88-2.12L9 5.26"/><path d="M9 11V5h6"/></svg>`;
-                case 'right':
-                    return `<svg viewBox="0 0 24 24" class="${sizeClass}" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 20v-7a3 3 0 0 1 3-3h9"/><path d="M14 6l4 4-4 4"/></svg>`;
-                case 'slight-right':
-                    return `<svg viewBox="0 0 24 24" class="${sizeClass}" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 20v-6.5a3 3 0 0 1 .88-2.12L15 5.26"/><path d="M15 11V5H9"/></svg>`;
-                case 'arrive':
-                    return `<svg viewBox="0 0 24 24" class="${sizeClass}" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg>`;
-                default:
-                    return `<svg viewBox="0 0 24 24" class="${sizeClass}" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/></svg>`;
-            }
-        }
-
-        function formatNavMeters(meters) {
-            if (meters >= 1000) return `${(meters / 1000).toFixed(1)} km`;
-            const rounded = Math.max(5, Math.round(meters / 5) * 5);
-            return `${rounded} m`;
-        }
-
-        function updateTurnByTurnNavigation(userCoords) {
-            if (!activeRouteCoords || activeRouteCoords.length < 2) return;
-
-            const topBar = document.getElementById('nav-directions-topbar');
-            const arrowBox = document.getElementById('nav-turn-arrow-box');
-            const distEl = document.getElementById('nav-turn-distance');
-            const headingEl = document.getElementById('nav-travel-heading');
-            const instrEl = document.getElementById('nav-turn-instruction');
-            const thenPill = document.getElementById('nav-then-pill');
-            const thenArrow = document.getElementById('nav-then-arrow');
-            if (!topBar) return;
-
-            // Find closest vertex along active route
-            let closestIdx = 0;
-            let closestDist = Infinity;
-            for (let i = 0; i < activeRouteCoords.length; i++) {
-                const d = getDistanceMeters(userCoords[0], userCoords[1], activeRouteCoords[i][0], activeRouteCoords[i][1]);
-                if (d < closestDist) {
-                    closestDist = d;
-                    closestIdx = i;
-                }
-            }
-
-            const lastIdx = activeRouteCoords.length - 1;
-            const distToDest = getDistanceMeters(userCoords[0], userCoords[1], activeRouteCoords[lastIdx][0], activeRouteCoords[lastIdx][1]);
-
-            if (distToDest <= 15 || closestIdx >= lastIdx) {
-                if (arrowBox) arrowBox.innerHTML = getTurnArrowSvg('arrive', 'w-8 h-8');
-                if (distEl) distEl.textContent = `${Math.max(0, Math.round(distToDest))} m`;
-                if (headingEl) headingEl.textContent = 'Arriving';
-                if (instrEl) instrEl.textContent = `Arrive at ${activeRouteDestination}`;
-                if (thenPill) {
-                    thenPill.classList.add('hidden');
-                    thenPill.classList.remove('flex');
-                }
-                return;
-            }
-
-            // Detect significant bends/turns ahead along the remaining path
-            const turns = [];
-            let accumDist = 0;
-            for (let i = closestIdx; i < lastIdx - 1; i++) {
-                const p0 = activeRouteCoords[i];
-                const p1 = activeRouteCoords[i + 1];
-                const p2 = activeRouteCoords[i + 2];
-                accumDist += getDistanceMeters(p0[0], p0[1], p1[0], p1[1]);
-
-                const b1 = computeBearingDegrees(p0[0], p0[1], p1[0], p1[1]);
-                const b2 = computeBearingDegrees(p1[0], p1[1], p2[0], p2[1]);
-                let delta = ((b2 - b1 + 540) % 360) - 180;
-
-                if (Math.abs(delta) >= 34 && accumDist >= 12) {
-                    let turnType = 'straight';
-                    let label = 'Continue straight on trail';
-                    if (delta <= -65) {
-                        turnType = 'left';
-                        label = 'Turn left onto woodland path';
-                    } else if (delta < -34) {
-                        turnType = 'slight-left';
-                        label = 'Keep left on woodland path';
-                    } else if (delta >= 65) {
-                        turnType = 'right';
-                        label = 'Turn right onto woodland path';
-                    } else if (delta > 34) {
-                        turnType = 'slight-right';
-                        label = 'Keep right on woodland path';
-                    }
-                    turns.push({ distance: accumDist, turnType, label, bearing: b2 });
-                    if (turns.length >= 2) break;
-                }
-            }
-
-            const startPt = activeRouteCoords[closestIdx];
-            const nextPt = activeRouteCoords[Math.min(closestIdx + 1, lastIdx)];
-            const currentBearing = computeBearingDegrees(startPt[0], startPt[1], nextPt[0], nextPt[1]);
-            const cardinal = getCardinalDirection(currentBearing);
-            const currentlyInWood = isInsideQueensWood(userCoords);
-
-            if (activeRouteGateway) {
-                const distToGate = getDistanceMeters(userCoords[0], userCoords[1], activeRouteGateway.coords[0], activeRouteGateway.coords[1]);
-                if (!currentlyInWood && distToGate <= 30) {
-                    if (arrowBox) arrowBox.innerHTML = getTurnArrowSvg('straight', 'w-8 h-8');
-                    if (distEl) distEl.textContent = formatNavMeters(distToGate);
-                    if (headingEl) headingEl.textContent = cardinal;
-                    if (instrEl) instrEl.textContent = `Enter Queen's Wood at ${activeRouteGateway.name}`;
-                    return;
-                }
-            }
-
-            if (turns.length > 0) {
-                const nextTurn = turns[0];
-                if (arrowBox) arrowBox.innerHTML = getTurnArrowSvg(nextTurn.turnType, 'w-8 h-8');
-                if (distEl) distEl.textContent = formatNavMeters(nextTurn.distance);
-                if (headingEl) headingEl.textContent = cardinal;
-                if (instrEl) {
-                    instrEl.textContent = currentlyInWood
-                        ? nextTurn.label
-                        : nextTurn.label.replace('woodland path', 'road');
-                }
-
-                if (turns.length > 1 && thenPill && thenArrow) {
-                    thenArrow.innerHTML = getTurnArrowSvg(turns[1].turnType, 'w-4 h-4');
-                    thenPill.classList.remove('hidden');
-                    thenPill.classList.add('flex');
-                } else if (thenPill) {
-                    thenPill.classList.add('hidden');
-                    thenPill.classList.remove('flex');
-                }
-            } else {
-                if (arrowBox) arrowBox.innerHTML = getTurnArrowSvg('straight', 'w-8 h-8');
-                if (distEl) distEl.textContent = formatNavMeters(distToDest);
-                if (headingEl) headingEl.textContent = cardinal;
-                if (instrEl) {
-                    instrEl.textContent = (!currentlyInWood && activeRouteGateway)
-                        ? `Follow road toward ${activeRouteGateway.name}`
-                        : `Head ${cardinal.toLowerCase()} toward ${activeRouteDestination}`;
-                }
-                if (thenPill && thenArrow) {
-                    thenArrow.innerHTML = getTurnArrowSvg('arrive', 'w-4 h-4');
-                    thenPill.classList.remove('hidden');
-                    thenPill.classList.add('flex');
-                }
-            }
+            if (distLabel) distLabel.textContent = `${distText} • ${routeKind}`;
         }
 
         function clearActiveRoute() {
@@ -2122,10 +2052,8 @@
         async function startNavigation() {
             const startText = document.getElementById('route-start')?.value || 'Your Location';
             const endText = document.getElementById('route-end')?.value || 'Frog Pool';
-            const [startPlace, endPlace] = await Promise.all([
-                resolveWoodlandPlaceAsync(startText),
-                resolveWoodlandPlaceAsync(endText)
-            ]);
+            const startPlace = await resolveWoodlandPlaceAsync(startText);
+            const endPlace = await resolveWoodlandPlaceAsync(endText);
 
             const result = await computeHybridRoute(startPlace.coords, endPlace.coords, selectedTravelMode);
 
@@ -2135,7 +2063,7 @@
 
             activeRouteCoords = result.coords;
             activeRouteDestination = endPlace.name;
-            activeRouteGateway = result.gateway || null;
+            activeRouteGateway = result.gateways?.[0] || null;
 
             if (directionsMap) {
                 currentRouteLayer = L.layerGroup().addTo(directionsMap);
@@ -2164,14 +2092,15 @@
                     lineJoin: 'round'
                 }).addTo(currentRouteLayer);
 
-                if (result.gateway) {
-                    L.circleMarker(result.gateway.coords, {
-                        radius: 7,
+                if (activeRouteGateway) {
+                    L.circleMarker(activeRouteGateway.coords, {
+                        radius: 8,
                         color: '#ffffff',
-                        weight: 2.5,
+                        weight: 3,
                         fillColor: '#16a34a',
                         fillOpacity: 1
-                    }).addTo(currentRouteLayer).bindTooltip(result.gateway.name, { direction: 'top' });
+                    }).addTo(currentRouteLayer)
+                      .bindTooltip(activeRouteGateway.name, { direction: 'top', className: 'text-[10px] font-bold' });
                 }
 
                 L.circleMarker(startPlace.coords, {
@@ -2191,8 +2120,8 @@
                 }).addTo(currentRouteLayer);
 
                 setTimeout(() => {
-                    directionsMap.invalidateSize();
-                    directionsMap.fitBounds(activeLine.getBounds(), { padding: [75, 115] });
+                    directionsMap.invalidateSize(true);
+                    directionsMap.fitBounds(activeLine.getBounds(), { padding: [70, 105] });
                 }, 120);
             }
 
@@ -2202,48 +2131,33 @@
             const distText = result.distanceMeters >= 1000
                 ? `${(result.distanceMeters / 1000).toFixed(2)} km`
                 : `${Math.round(result.distanceMeters)} m`;
-
-            let viaLabel = 'via woodland trails';
-            if (result.routeType === 'hybrid-enter' && result.gateway) {
-                viaLabel = `via roads & ${result.gateway.name}`;
-            } else if (result.routeType === 'hybrid-exit' && result.gateway) {
-                viaLabel = `via ${result.gateway.name} & roads`;
-            } else if (result.routeType === 'road') {
-                viaLabel = 'via streets & footpaths';
-            }
+            const viaText = result.usesRoads
+                ? (activeRouteGateway ? `via roads & ${activeRouteGateway.name}` : 'via streets')
+                : 'via woodland trails';
 
             const banner = document.getElementById('active-route-banner');
             const titleEl = document.getElementById('active-route-title');
             const metaEl = document.getElementById('active-route-meta');
             const iconEl = document.getElementById('active-route-icon');
             const recenterBtn = document.getElementById('map-recenter-btn');
-            const topBar = document.getElementById('nav-directions-topbar');
-            const searchWrapper = document.getElementById('map-search-wrapper');
-            const creditsWrapper = document.getElementById('map-credits-wrapper');
 
             if (titleEl) titleEl.textContent = `${startPlace.name} → ${endPlace.name}`;
-            if (metaEl) metaEl.textContent = `${mins} min • ${distText} ${viaLabel}`;
+            if (metaEl) metaEl.textContent = `${mins} min • ${distText} ${viaText}`;
             if (iconEl) {
                 iconEl.className = selectedTravelMode === 'bike'
                     ? 'ph-bold ph-bicycle text-xl'
                     : 'ph-bold ph-person-simple-walk text-xl';
             }
             if (banner) banner.classList.remove('hidden');
-            if (searchWrapper) searchWrapper.classList.add('hidden');
-            if (creditsWrapper) creditsWrapper.classList.add('hidden');
-            if (topBar) {
-                topBar.classList.remove('hidden');
-                topBar.classList.add('flex');
-            }
             if (recenterBtn) {
                 recenterBtn.classList.remove('bottom-[92px]');
                 recenterBtn.classList.add('bottom-[168px]');
             }
 
-            updateTurnByTurnNavigation(startPlace.coords);
+            updateTurnByTurnTopBar();
         }
 
-        // --- Release Feedback Survey (Formspree AJAX + Local Backup) ---
+        // --- Release Feedback Survey (Hardwired Formspree AJAX + Local Fallback) ---
         let currentFeedbackRating = 0;
         const selectedFeedbackFeatures = new Set();
         let selectedFeedbackAccuracy = '';
@@ -2287,9 +2201,7 @@
             const labelEl = document.getElementById('feedback-rating-label');
             if (labelEl) {
                 labelEl.textContent = labels[rating] || labels[0];
-                labelEl.className = rating > 0
-                    ? 'text-[11px] font-semibold text-amber-600'
-                    : 'text-[11px] font-semibold text-gray-400';
+                labelEl.className = 'text-[11px] font-semibold text-amber-600';
             }
             document.querySelectorAll('.feedback-star-btn').forEach(btn => {
                 const starNum = Number(btn.getAttribute('data-star'));
@@ -2367,12 +2279,17 @@
                     body: JSON.stringify(payload)
                 });
 
-                const resData = await response.json().catch(() => ({}));
                 if (!response.ok) {
-                    const msg = resData?.errors?.[0]?.message || 'Could not submit survey right now.';
-                    throw new Error(msg);
+                    throw new Error('Offline or endpoint unavailable');
                 }
-
+            } catch (_) {
+                // Save locally if offline or sandboxed
+                try {
+                    const existing = JSON.parse(safeGetStorage('qw_feedback_archive', '[]'));
+                    existing.unshift(payload);
+                    safeSetStorage('qw_feedback_archive', JSON.stringify(existing.slice(0, 25)));
+                } catch (e) {}
+            } finally {
                 setFeedbackRating(0);
                 selectedFeedbackFeatures.clear();
                 selectedFeedbackAccuracy = '';
@@ -2390,12 +2307,6 @@
                     thanksView.classList.remove('hidden');
                     thanksView.classList.add('flex');
                 }
-            } catch (err) {
-                if (errEl) {
-                    errEl.textContent = err.message || 'Network error while sending feedback. Please check your connection and try again.';
-                    errEl.classList.remove('hidden');
-                }
-            } finally {
                 if (submitBtn) {
                     submitBtn.disabled = false;
                     submitBtn.textContent = 'Submit Feedback';
@@ -2554,8 +2465,9 @@
             `).join('');
         }
 
-        // --- User Sightings & Live iNaturalist Feed ---
+        // --- User Sightings (GPS-Pinned) & Live iNaturalist Feed ---
         let userSightings = [];
+        let pendingSightingPhotoDataUrl = '';
         try {
             const rawSaved = safeGetStorage('qw_user_sightings', '[]');
             const parsed = JSON.parse(rawSaved);
@@ -2589,6 +2501,111 @@
             return `${diffDays}d ago`;
         }
 
+        function getNearestLandmarkInfo(coords) {
+            if (!Array.isArray(coords) || coords.length < 2) {
+                return { landmark: QUEEN_WOOD_LOCATIONS[0], distanceMeters: 0, label: "Queen's Wood" };
+            }
+            let closest = QUEEN_WOOD_LOCATIONS[0];
+            let minDist = Infinity;
+            QUEEN_WOOD_LOCATIONS.forEach(loc => {
+                const d = getDistanceMeters(coords[0], coords[1], loc.coords[0], loc.coords[1]);
+                if (d < minDist) {
+                    minDist = d;
+                    closest = loc;
+                }
+            });
+            const roundedDist = Math.round(minDist);
+            const label = minDist <= 300
+                ? (roundedDist <= 12 ? closest.name : `Near ${closest.name} (${roundedDist} m)`)
+                : `${coords[0].toFixed(4)}°N, ${Math.abs(coords[1]).toFixed(4)}°W`;
+            return { landmark: closest, distanceMeters: minDist, label };
+        }
+
+        function getSightingCoordinates(sighting) {
+            if (sighting && Array.isArray(sighting.coords) && sighting.coords.length === 2 &&
+                typeof sighting.coords[0] === 'number' && typeof sighting.coords[1] === 'number') {
+                return sighting.coords;
+            }
+            return resolveWoodlandPlace(sighting?.location || 'Frog Pool').coords;
+        }
+
+        function renderUserSightingMarkers() {
+            if (!directionsMap) return;
+            if (userSightingsLayer) {
+                directionsMap.removeLayer(userSightingsLayer);
+            }
+            userSightingsLayer = L.layerGroup();
+            userSightingMarkersMap = {};
+
+            userSightings.forEach((s, index) => {
+                const baseCoords = getSightingCoordinates(s);
+                const jitterAngle = (index * 137.5) * (Math.PI / 180);
+                const hasExactCoords = Array.isArray(s.coords) && s.coords.length === 2;
+                const coords = hasExactCoords
+                    ? baseCoords
+                    : [baseCoords[0] + Math.sin(jitterAngle) * 0.00004, baseCoords[1] + Math.cos(jitterAngle) * 0.00004];
+                const meta = getCategoryMeta(s.category);
+
+                const sightingIcon = L.divIcon({
+                    className: 'custom-map-marker',
+                    html: `
+                        <div class="bg-emerald-600 text-white w-7 h-7 rounded-full flex items-center justify-center shadow-md border-2 border-white cursor-pointer ring-2 ring-emerald-500/30">
+                            <i class="ph-fill ${meta.icon} text-xs pointer-events-none"></i>
+                        </div>
+                    `,
+                    iconSize: [28, 28],
+                    iconAnchor: [14, 14],
+                    popupAnchor: [0, -14]
+                });
+
+                const marker = L.marker(coords, {
+                    icon: sightingIcon,
+                    zIndexOffset: 650
+                }).addTo(userSightingsLayer);
+
+                const popupEl = document.createElement('div');
+                popupEl.style.width = '180px';
+                const photoHtml = s.photo
+                    ? `<img src="${s.photo}" alt="${escapeHtml(s.name)}" class="w-full h-20 object-cover rounded-xl mb-2 border border-gray-100">`
+                    : '';
+                const gpsTag = s.isGpsPinned
+                    ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full mb-1"><i class="ph-fill ph-navigation-arrow"></i> GPS Pinned</span>`
+                    : '';
+                popupEl.innerHTML = `
+                    ${photoHtml}
+                    ${gpsTag}
+                    <div class="font-bold text-gray-800 text-xs pr-4 leading-snug">${escapeHtml(s.name)}</div>
+                    <div class="text-[11px] text-gray-500 mt-0.5">${escapeHtml(s.location)} • ${formatRelativeTime(s.createdAt)}</div>
+                    ${s.notes ? `<div class="text-[11px] text-gray-600 mt-1 line-clamp-2">${escapeHtml(s.notes)}</div>` : ''}
+                    <div class="text-[10px] font-mono text-gray-400 mt-1 mb-2">${coords[0].toFixed(5)}, ${coords[1].toFixed(5)}</div>
+                `;
+
+                const routeBtn = document.createElement('button');
+                routeBtn.type = 'button';
+                routeBtn.className = 'w-full box-border bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold py-1.5 px-3 rounded-full shadow-sm flex items-center justify-center gap-1.5 transition-colors';
+                routeBtn.innerHTML = '<i class="ph-bold ph-navigation-arrow"></i> Route to sighting';
+                L.DomEvent.disableClickPropagation(routeBtn);
+                routeBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    marker.closePopup();
+                    openRoutePlanner(s.name, coords);
+                });
+
+                popupEl.appendChild(routeBtn);
+                marker.bindPopup(popupEl, {
+                    autoPan: false,
+                    closeButton: true,
+                    offset: [0, -2],
+                    minWidth: 180,
+                    maxWidth: 210
+                });
+
+                userSightingMarkersMap[s.id] = marker;
+            });
+
+            userSightingsLayer.addTo(directionsMap);
+        }
+
         function renderUserSightings() {
             const listEl = document.getElementById('user-sightings-list');
             if (!listEl) return;
@@ -2600,7 +2617,7 @@
                             <i class="ph-bold ph-binoculars text-xl"></i>
                         </div>
                         <p class="text-xs font-semibold text-gray-700">No personal sightings logged yet</p>
-                        <p class="text-[11px] text-gray-400">Tap "+ Log Sighting" above or scan a plant in Identify to record your own observations.</p>
+                        <p class="text-[11px] text-gray-400">Tap "+ Log Sighting" above or scan a plant in Identify to pin observations to your location.</p>
                     </div>
                 `;
                 return;
@@ -2611,13 +2628,19 @@
                 const thumbHtml = s.photo
                     ? `<img src="${s.photo}" alt="${escapeHtml(s.name)}" class="h-12 w-12 rounded-xl object-cover shrink-0">`
                     : `<div class="h-12 w-12 rounded-xl ${meta.badge} flex items-center justify-center shrink-0"><i class="ph-fill ${meta.icon} text-2xl"></i></div>`;
+                const pinBadge = s.isGpsPinned
+                    ? `<span class="inline-flex items-center gap-0.5 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded-full shrink-0"><i class="ph-fill ph-map-pin"></i> GPS</span>`
+                    : `<i class="ph-bold ph-map-pin text-gray-400 text-xs shrink-0"></i>`;
 
                 return `
                     <div class="bg-white p-3 rounded-2xl shadow-sm border border-gray-100 flex items-center gap-3">
                         <div onclick="openUserSightingOnMap('${escapeHtml(s.id)}')" class="flex items-center gap-3 flex-1 min-w-0 cursor-pointer">
                             ${thumbHtml}
                             <div class="flex-1 min-w-0">
-                                <h4 class="font-bold text-gray-800 text-sm truncate">${escapeHtml(s.name)}</h4>
+                                <div class="flex items-center gap-1.5">
+                                    <h4 class="font-bold text-gray-800 text-sm truncate">${escapeHtml(s.name)}</h4>
+                                    ${pinBadge}
+                                </div>
                                 <p class="text-[11px] text-gray-500 truncate">${escapeHtml(s.location)} • ${formatRelativeTime(s.createdAt)}</p>
                                 ${s.notes ? `<p class="text-[11px] text-gray-400 truncate mt-0.5">${escapeHtml(s.notes)}</p>` : ''}
                             </div>
@@ -2630,37 +2653,81 @@
             }).join('');
         }
 
-        let pendingSightingPhotoDataUrl = '';
-
-        function handleSightingPhotoSelect(event) {
+        function handleSightingPhotoUpload(event) {
             const file = event.target?.files?.[0];
             if (!file) return;
             const reader = new FileReader();
-            reader.onload = async function (e) {
+            reader.onload = async (e) => {
                 const thumb = await createThumbnailDataUrl(e.target.result, 320);
                 pendingSightingPhotoDataUrl = thumb || e.target.result;
-                const prevImg = document.getElementById('sighting-photo-preview');
-                const prevWrap = document.getElementById('sighting-photo-preview-wrap');
-                if (prevImg) prevImg.src = pendingSightingPhotoDataUrl;
-                if (prevWrap) prevWrap.classList.remove('hidden');
+                const previewImg = document.getElementById('sighting-photo-preview');
+                const previewWrap = document.getElementById('sighting-photo-preview-wrap');
+                const actionsWrap = document.getElementById('sighting-photo-actions');
+                if (previewImg) previewImg.src = pendingSightingPhotoDataUrl;
+                if (previewWrap) previewWrap.classList.remove('hidden');
+                if (actionsWrap) actionsWrap.classList.add('hidden');
             };
             reader.readAsDataURL(file);
         }
 
         function clearSightingPhoto() {
             pendingSightingPhotoDataUrl = '';
-            const camInput = document.getElementById('sighting-camera-input');
-            const galInput = document.getElementById('sighting-gallery-input');
-            const prevWrap = document.getElementById('sighting-photo-preview-wrap');
-            if (camInput) camInput.value = '';
-            if (galInput) galInput.value = '';
-            if (prevWrap) prevWrap.classList.add('hidden');
+            const input = document.getElementById('sighting-photo-input');
+            const previewWrap = document.getElementById('sighting-photo-preview-wrap');
+            const actionsWrap = document.getElementById('sighting-photo-actions');
+            if (input) input.value = '';
+            if (previewWrap) previewWrap.classList.add('hidden');
+            if (actionsWrap) actionsWrap.classList.remove('hidden');
+        }
+
+        function updateSightingModalGpsPreview() {
+            const indicator = document.getElementById('sighting-gps-indicator');
+            const textEl = document.getElementById('sighting-gps-text');
+            const selectEl = document.getElementById('sighting-location');
+            if (!indicator || !textEl || !selectEl) return;
+
+            if (selectEl.value === '__current__') {
+                indicator.classList.remove('hidden');
+                indicator.classList.add('flex');
+                const nearest = getNearestLandmarkInfo(currentUserLocation);
+                const modeLabel = isUsingLiveGps ? 'Live GPS' : 'Entrance Fallback';
+                textEl.innerHTML = `<i class="ph-fill ph-navigation-arrow text-emerald-600 shrink-0"></i><span class="truncate">${escapeHtml(modeLabel)} • ${escapeHtml(nearest.label)}</span>`;
+            } else {
+                indicator.classList.add('hidden');
+                indicator.classList.remove('flex');
+            }
+        }
+
+        function refreshSightingGpsLocation() {
+            const textEl = document.getElementById('sighting-gps-text');
+            if (textEl) {
+                textEl.innerHTML = `<i class="ph-bold ph-spinner animate-spin text-emerald-600 shrink-0"></i><span>Updating GPS fix...</span>`;
+            }
+            if ('geolocation' in navigator) {
+                navigator.geolocation.getCurrentPosition(
+                    (pos) => {
+                        handleLiveGpsUpdate(pos);
+                        updateSightingModalGpsPreview();
+                    },
+                    () => {
+                        updateSightingModalGpsPreview();
+                    },
+                    { enableHighAccuracy: true, maximumAge: 0, timeout: 8000 }
+                );
+            } else {
+                updateSightingModalGpsPreview();
+            }
         }
 
         function openSightingModal() {
             const modal = document.getElementById('sighting-modal');
             const err = document.getElementById('sighting-form-error');
+            const locSelect = document.getElementById('sighting-location');
             if (err) err.classList.add('hidden');
+            if (locSelect) locSelect.value = '__current__';
+            clearSightingPhoto();
+            updateSightingModalGpsPreview();
+            refreshSightingGpsLocation();
             if (modal) {
                 modal.classList.remove('hidden');
                 modal.classList.add('flex');
@@ -2678,7 +2745,7 @@
         function submitUserSighting() {
             const cat = document.getElementById('sighting-category')?.value || 'bird';
             const nameInput = document.getElementById('sighting-name');
-            const loc = document.getElementById('sighting-location')?.value || 'Frog Pool';
+            const locValue = document.getElementById('sighting-location')?.value || '__current__';
             const notesInput = document.getElementById('sighting-notes');
             const err = document.getElementById('sighting-form-error');
 
@@ -2688,11 +2755,27 @@
                 return;
             }
 
+            let pinnedCoords;
+            let locationLabel;
+            let isGpsPinned = false;
+
+            if (locValue === '__current__') {
+                pinnedCoords = [...currentUserLocation];
+                locationLabel = getNearestLandmarkInfo(pinnedCoords).label;
+                isGpsPinned = isUsingLiveGps;
+            } else {
+                const resolved = resolveWoodlandPlace(locValue);
+                pinnedCoords = [...resolved.coords];
+                locationLabel = resolved.name;
+            }
+
             userSightings.unshift({
                 id: 'sighting_' + Date.now(),
                 category: cat,
                 name,
-                location: loc,
+                location: locationLabel,
+                coords: pinnedCoords,
+                isGpsPinned,
                 notes: (notesInput?.value || '').trim(),
                 photo: pendingSightingPhotoDataUrl || '',
                 createdAt: new Date().toISOString()
@@ -2705,12 +2788,14 @@
             closeSightingModal();
             switchSightingsView('mine');
             renderUserSightings();
+            renderUserSightingMarkers();
         }
 
         function deleteUserSighting(id) {
             userSightings = userSightings.filter(s => s.id !== id);
             saveUserSightings();
             renderUserSightings();
+            renderUserSightingMarkers();
         }
 
         let liveSightingsLoaded = false;
@@ -2903,8 +2988,8 @@
                 }
             }
 
-            if (activeRouteCoords) {
-                updateTurnByTurnNavigation([lat, lon]);
+            if (activeRouteCoords && activeRouteCoords.length >= 2) {
+                updateTurnByTurnTopBar();
             }
 
             const planner = document.getElementById('page-route-planner');
@@ -3044,25 +3129,47 @@
             saveCartoApiKey();
         }
 
-        // --- Live Camera Viewfinder with Autofocus, Macro Slider & Pl@ntNet Identifier ---
-        let selectedPlantDataUrl = '';
-        let lastIdentifiedPlant = null;
-        let liveCameraStream = null;
-        let currentCameraFacingMode = 'environment';
+        // --- Live Camera Viewfinder with Continuous & Tap-to-Focus Autofocus ---
+        let activeCameraStream = null;
+        let activeCameraTrack = null;
+        let currentCameraFacing = 'environment';
         let currentCameraZoom = 1;
-        let supportsHardwareZoom = false;
+        let supportedFocusModes = [];
+        let supportsPointsOfInterest = false;
         let focusResetTimer = null;
 
-        function setAfBadge(text, state = 'auto') {
-            const label = document.getElementById('camera-af-label');
-            const dot = document.getElementById('camera-af-dot');
-            if (label) label.textContent = text;
-            if (dot) {
-                dot.className = state === 'focusing'
-                    ? 'w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping'
-                    : state === 'locked'
-                        ? 'w-1.5 h-1.5 rounded-full bg-amber-400'
-                        : 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+        function setAfStatus(label, colorClass = 'bg-emerald-400') {
+            const labelEl = document.getElementById('camera-af-label');
+            const dotEl = document.getElementById('camera-af-dot');
+            if (labelEl) labelEl.textContent = label;
+            if (dotEl) {
+                dotEl.className = `w-1.5 h-1.5 rounded-full ${colorClass}`;
+            }
+        }
+
+        function setCameraZoom(zoomLevel) {
+            currentCameraZoom = zoomLevel;
+            const videoEl = document.getElementById('camera-stream-video');
+            document.querySelectorAll('.camera-zoom-btn').forEach(btn => {
+                const z = parseFloat(btn.getAttribute('data-zoom'));
+                if (z === zoomLevel) {
+                    btn.className = 'camera-zoom-btn px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-gray-900 transition-colors';
+                } else {
+                    btn.className = 'camera-zoom-btn px-2 py-0.5 rounded-full text-[10px] font-bold text-white/85 hover:text-white transition-colors';
+                }
+            });
+
+            if (activeCameraTrack && typeof activeCameraTrack.getCapabilities === 'function') {
+                const caps = activeCameraTrack.getCapabilities();
+                if (caps && caps.zoom && typeof caps.zoom.min === 'number' && typeof caps.zoom.max === 'number') {
+                    const targetZoom = Math.min(caps.zoom.max, Math.max(caps.zoom.min, zoomLevel));
+                    activeCameraTrack.applyConstraints({ advanced: [{ zoom: targetZoom }] }).catch(() => {});
+                    if (videoEl) videoEl.style.transform = 'scale(1)';
+                    return;
+                }
+            }
+            if (videoEl) {
+                videoEl.style.transform = `scale(${zoomLevel})`;
             }
         }
 
@@ -3070,94 +3177,77 @@
             const noticeEl = document.getElementById('camera-status-notice');
             if (noticeEl) noticeEl.classList.add('hidden');
 
-            selectedPlantDataUrl = '';
-            lastIdentifiedPlant = null;
-            const previewContainer = document.getElementById('image-preview-container');
-            const results = document.getElementById('plant-results');
-            if (previewContainer) {
-                previewContainer.classList.add('hidden');
-                previewContainer.classList.remove('flex');
-            }
-            if (results) results.classList.add('hidden');
-
             if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
                 openNativeCameraFallback();
                 return;
             }
 
-            stopLiveCameraStreamOnly();
+            stopLiveCamera(false);
+            resetUpload();
 
-            const videoEl = document.getElementById('camera-stream-video');
-            const camContainer = document.getElementById('live-camera-container');
             const uploadBox = document.getElementById('upload-options-container');
+            const camContainer = document.getElementById('live-camera-container');
+            const videoEl = document.getElementById('camera-stream-video');
             const sliderWrap = document.getElementById('camera-focus-slider-wrap');
-            const sliderEl = document.getElementById('camera-focus-slider');
-            const hintEl = document.getElementById('camera-af-hint');
 
             try {
                 let stream;
                 try {
                     stream = await navigator.mediaDevices.getUserMedia({
+                        audio: false,
                         video: {
-                            facingMode: { ideal: currentCameraFacingMode },
+                            facingMode: { ideal: currentCameraFacing },
                             width: { ideal: 1920 },
                             height: { ideal: 1080 },
                             advanced: [{ focusMode: 'continuous' }]
-                        },
-                        audio: false
+                        }
                     });
                 } catch (_) {
                     stream = await navigator.mediaDevices.getUserMedia({
-                        video: { facingMode: currentCameraFacingMode },
-                        audio: false
+                        audio: false,
+                        video: { facingMode: { ideal: currentCameraFacing } }
                     });
                 }
 
-                liveCameraStream = stream;
-                currentCameraZoom = 1;
-                supportsHardwareZoom = false;
+                activeCameraStream = stream;
+                activeCameraTrack = stream.getVideoTracks()[0] || null;
+                supportedFocusModes = [];
+                supportsPointsOfInterest = false;
 
-                if (videoEl) {
-                    videoEl.srcObject = stream;
-                    videoEl.style.transform = 'scale(1)';
-                    await videoEl.play().catch(() => {});
-                }
-
-                const track = stream.getVideoTracks()[0];
-                const caps = (track && typeof track.getCapabilities === 'function') ? track.getCapabilities() : {};
-                const focusModes = Array.isArray(caps.focusMode) ? caps.focusMode : [];
-
-                if (track && typeof track.applyConstraints === 'function' && focusModes.includes('continuous')) {
-                    await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
-                }
-
-                if (caps.zoom && typeof caps.zoom.min === 'number' && typeof caps.zoom.max === 'number') {
-                    supportsHardwareZoom = true;
-                }
-
-                if (caps.focusDistance && typeof caps.focusDistance.min === 'number' && typeof caps.focusDistance.max === 'number' && sliderWrap && sliderEl) {
-                    sliderEl.min = String(caps.focusDistance.min);
-                    sliderEl.max = String(caps.focusDistance.max);
-                    sliderEl.step = String(caps.focusDistance.step || ((caps.focusDistance.max - caps.focusDistance.min) / 50));
-                    sliderEl.value = String(caps.focusDistance.min + (caps.focusDistance.max - caps.focusDistance.min) * 0.25);
-                    sliderWrap.classList.remove('hidden');
-                    sliderWrap.classList.add('flex');
-                    if (hintEl) hintEl.textContent = 'Tap leaf to focus, or use Macro slider for close-ups';
-                } else {
-                    if (sliderWrap) {
+                if (activeCameraTrack && typeof activeCameraTrack.getCapabilities === 'function') {
+                    const caps = activeCameraTrack.getCapabilities() || {};
+                    if (Array.isArray(caps.focusMode)) {
+                        supportedFocusModes = caps.focusMode;
+                    }
+                    if (caps.pointsOfInterest) {
+                        supportsPointsOfInterest = true;
+                    }
+                    if (supportedFocusModes.includes('continuous')) {
+                        await activeCameraTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+                    }
+                    if (caps.focusDistance && typeof caps.focusDistance.min === 'number' && typeof caps.focusDistance.max === 'number' && sliderWrap) {
+                        const slider = document.getElementById('camera-focus-slider');
+                        if (slider) {
+                            slider.min = String(caps.focusDistance.min);
+                            slider.max = String(caps.focusDistance.max);
+                            slider.step = String(caps.focusDistance.step || ((caps.focusDistance.max - caps.focusDistance.min) / 40));
+                            slider.value = String(caps.focusDistance.min + (caps.focusDistance.max - caps.focusDistance.min) * 0.25);
+                        }
+                        sliderWrap.classList.remove('hidden');
+                        sliderWrap.classList.add('flex');
+                    } else if (sliderWrap) {
                         sliderWrap.classList.add('hidden');
                         sliderWrap.classList.remove('flex');
                     }
-                    if (hintEl) {
-                        hintEl.textContent = focusModes.length > 0
-                            ? 'Tap anywhere on the leaf or flower to refocus'
-                            : 'Tip: For tiny leaves on iPhone, tap Native Cam for macro focus';
-                    }
                 }
 
-                setAfBadge(focusModes.includes('continuous') ? 'AF Auto' : 'Ready', 'auto');
-                updateZoomButtonStyles(1);
+                setAfStatus(supportedFocusModes.includes('continuous') ? 'AF Continuous' : 'AF Auto', 'bg-emerald-400');
+                setCameraZoom(1);
 
+                if (videoEl) {
+                    videoEl.srcObject = stream;
+                    await videoEl.play().catch(() => {});
+                }
                 if (uploadBox) uploadBox.classList.add('hidden');
                 if (camContainer) {
                     camContainer.classList.remove('hidden');
@@ -3165,142 +3255,108 @@
                 }
             } catch (err) {
                 if (noticeEl) {
-                    noticeEl.textContent = 'Live viewfinder blocked by browser permissions — opening native camera instead.';
+                    noticeEl.textContent = 'Browser camera preview blocked or unavailable — opening your phone camera instead.';
                     noticeEl.classList.remove('hidden');
                 }
                 openNativeCameraFallback();
             }
         }
 
-        function stopLiveCameraStreamOnly() {
+        function stopLiveCamera(restoreOptions = true) {
             clearTimeout(focusResetTimer);
-            if (liveCameraStream) {
-                liveCameraStream.getTracks().forEach(t => t.stop());
-                liveCameraStream = null;
+            if (activeCameraStream) {
+                activeCameraStream.getTracks().forEach(track => track.stop());
+                activeCameraStream = null;
+                activeCameraTrack = null;
             }
-        }
+            const videoEl = document.getElementById('camera-stream-video');
+            if (videoEl) videoEl.srcObject = null;
 
-        function stopLiveCamera() {
-            stopLiveCameraStreamOnly();
             const camContainer = document.getElementById('live-camera-container');
             const uploadBox = document.getElementById('upload-options-container');
             if (camContainer) {
                 camContainer.classList.add('hidden');
                 camContainer.classList.remove('flex');
             }
-            if (uploadBox) uploadBox.classList.remove('hidden');
+            if (restoreOptions && uploadBox) {
+                uploadBox.classList.remove('hidden');
+            }
         }
 
         function flipLiveCamera() {
-            currentCameraFacingMode = currentCameraFacingMode === 'environment' ? 'user' : 'environment';
+            currentCameraFacing = currentCameraFacing === 'environment' ? 'user' : 'environment';
             startLiveCamera();
         }
 
-        function openNativeCameraFallback() {
-            stopLiveCamera();
-            const fallbackInput = document.getElementById('plant-camera-fallback');
-            if (fallbackInput) fallbackInput.click();
-        }
-
-        function updateZoomButtonStyles(zoomVal) {
-            document.querySelectorAll('.camera-zoom-btn').forEach(btn => {
-                const z = Number(btn.getAttribute('data-zoom'));
-                if (z === zoomVal) {
-                    btn.className = 'camera-zoom-btn px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-gray-900 transition-colors';
-                } else {
-                    btn.className = 'camera-zoom-btn px-2 py-0.5 rounded-full text-[10px] font-bold text-white/85 hover:text-white transition-colors';
-                }
-            });
-        }
-
-        async function setCameraZoom(zoomLevel) {
-            currentCameraZoom = zoomLevel;
-            updateZoomButtonStyles(zoomLevel);
-
-            const videoEl = document.getElementById('camera-stream-video');
-            const track = liveCameraStream?.getVideoTracks()?.[0];
-
-            if (track && supportsHardwareZoom && typeof track.getCapabilities === 'function') {
-                const caps = track.getCapabilities();
-                const clamped = Math.max(caps.zoom.min, Math.min(caps.zoom.max, zoomLevel));
-                try {
-                    await track.applyConstraints({ advanced: [{ zoom: clamped }] });
-                    if (videoEl) videoEl.style.transform = 'scale(1)';
-                    return;
-                } catch (_) {}
-            }
-
-            if (videoEl) {
-                videoEl.style.transform = `scale(${zoomLevel})`;
-            }
-        }
-
         async function handleViewfinderTap(event) {
-            if (event.target.closest('button')) return;
             const box = document.getElementById('camera-viewfinder-box');
             const reticle = document.getElementById('camera-focus-reticle');
             if (!box || !reticle) return;
 
             const rect = box.getBoundingClientRect();
-            const normX = Math.max(0.05, Math.min(0.95, (event.clientX - rect.left) / rect.width));
-            const normY = Math.max(0.05, Math.min(0.95, (event.clientY - rect.top) / rect.height));
+            const xRatio = Math.min(0.95, Math.max(0.05, (event.clientX - rect.left) / rect.width));
+            const yRatio = Math.min(0.95, Math.max(0.05, (event.clientY - rect.top) / rect.height));
 
-            reticle.style.left = `${normX * 100}%`;
-            reticle.style.top = `${normY * 100}%`;
+            reticle.style.left = `${(xRatio * 100).toFixed(1)}%`;
+            reticle.style.top = `${(yRatio * 100).toFixed(1)}%`;
             reticle.classList.remove('hidden', 'focus-reticle-animate');
             void reticle.offsetWidth;
             reticle.classList.add('focus-reticle-animate');
 
-            setAfBadge('Focusing...', 'focusing');
-            clearTimeout(focusResetTimer);
+            setAfStatus('Focusing...', 'bg-amber-400 animate-pulse');
 
-            const track = liveCameraStream?.getVideoTracks()?.[0];
-            if (track && typeof track.applyConstraints === 'function') {
-                const caps = typeof track.getCapabilities === 'function' ? track.getCapabilities() : {};
-                const focusModes = Array.isArray(caps.focusMode) ? caps.focusMode : [];
-
-                await track.applyConstraints({
-                    advanced: [{ pointsOfInterest: [{ x: normX, y: normY }] }]
-                }).catch(() => {});
-
-                if (focusModes.includes('single-shot')) {
-                    await track.applyConstraints({ advanced: [{ focusMode: 'single-shot' }] }).catch(() => {});
-                } else if (focusModes.includes('manual') && focusModes.includes('continuous')) {
-                    await track.applyConstraints({ advanced: [{ focusMode: 'manual' }] }).catch(() => {});
-                    await new Promise(r => setTimeout(r, 120));
-                    await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+            if (activeCameraTrack && typeof activeCameraTrack.applyConstraints === 'function') {
+                const adv = {};
+                if (supportsPointsOfInterest) {
+                    adv.pointsOfInterest = [{ x: xRatio, y: yRatio }];
+                }
+                if (supportedFocusModes.includes('single-shot')) {
+                    adv.focusMode = 'single-shot';
+                } else if (supportedFocusModes.includes('continuous')) {
+                    adv.focusMode = 'continuous';
+                }
+                if (Object.keys(adv).length > 0) {
+                    await activeCameraTrack.applyConstraints({ advanced: [adv] }).catch(() => {});
                 }
             }
 
-            focusResetTimer = setTimeout(async () => {
-                setAfBadge('AF Locked', 'locked');
-                setTimeout(() => {
-                    reticle.classList.add('hidden');
-                    setAfBadge('AF Auto', 'auto');
-                }, 1400);
-            }, 450);
+            clearTimeout(focusResetTimer);
+            setTimeout(() => {
+                setAfStatus('AF Locked', 'bg-emerald-400');
+            }, 420);
+
+            focusResetTimer = setTimeout(() => {
+                reticle.classList.add('hidden');
+                if (activeCameraTrack && supportedFocusModes.includes('continuous')) {
+                    activeCameraTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+                }
+                setAfStatus(supportedFocusModes.includes('continuous') ? 'AF Continuous' : 'AF Auto', 'bg-emerald-400');
+            }, 2200);
         }
 
         async function setManualFocusDistance(val) {
             const dist = parseFloat(val);
-            if (Number.isNaN(dist)) return;
-            const track = liveCameraStream?.getVideoTracks()?.[0];
-            if (track && typeof track.applyConstraints === 'function') {
-                await track.applyConstraints({
-                    advanced: [{ focusMode: 'manual', focusDistance: dist }]
-                }).catch(() => {});
-                setAfBadge('Manual Focus', 'locked');
-            }
+            if (!activeCameraTrack || Number.isNaN(dist)) return;
+            clearTimeout(focusResetTimer);
+            setAfStatus('AF Manual', 'bg-amber-400');
+            await activeCameraTrack.applyConstraints({
+                advanced: [{ focusMode: 'manual', focusDistance: dist }]
+            }).catch(() => {});
         }
 
         async function resetContinuousAutofocus() {
-            const track = liveCameraStream?.getVideoTracks()?.[0];
-            if (track && typeof track.applyConstraints === 'function') {
-                await track.applyConstraints({
+            if (activeCameraTrack && supportedFocusModes.includes('continuous')) {
+                await activeCameraTrack.applyConstraints({
                     advanced: [{ focusMode: 'continuous' }]
                 }).catch(() => {});
             }
-            setAfBadge('AF Auto', 'auto');
+            setAfStatus(supportedFocusModes.includes('continuous') ? 'AF Continuous' : 'AF Auto', 'bg-emerald-400');
+        }
+
+        function openNativeCameraFallback() {
+            stopLiveCamera(true);
+            const fallbackInput = document.getElementById('plant-camera-fallback');
+            if (fallbackInput) fallbackInput.click();
         }
 
         function captureLiveCameraPhoto() {
@@ -3309,20 +3365,20 @@
 
             const vw = videoEl.videoWidth;
             const vh = videoEl.videoHeight;
-            const cropScale = supportsHardwareZoom ? 1 : currentCameraZoom;
-            const sw = Math.round(vw / cropScale);
-            const sh = Math.round(vh / cropScale);
-            const sx = Math.round((vw - sw) / 2);
-            const sy = Math.round((vh - sh) / 2);
+            const cropScale = currentCameraZoom > 1 ? currentCameraZoom : 1;
+            const sw = vw / cropScale;
+            const sh = vh / cropScale;
+            const sx = (vw - sw) / 2;
+            const sy = (vh - sh) / 2;
 
             const canvas = document.createElement('canvas');
-            canvas.width = sw;
-            canvas.height = sh;
+            canvas.width = Math.round(sw);
+            canvas.height = Math.round(sh);
             const ctx = canvas.getContext('2d');
-            ctx.drawImage(videoEl, sx, sy, sw, sh, 0, 0, sw, sh);
+            ctx.drawImage(videoEl, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
 
             selectedPlantDataUrl = canvas.toDataURL('image/jpeg', 0.9);
-            stopLiveCamera();
+            stopLiveCamera(false);
 
             const previewImg = document.getElementById('image-preview');
             const container = document.getElementById('image-preview-container');
@@ -3336,19 +3392,23 @@
             if (results) results.classList.add('hidden');
         }
 
+        // --- Pl@ntNet Botanical Flora Identifier ---
+        let selectedPlantDataUrl = '';
+        let lastIdentifiedPlant = null;
+
         function handlePlantUpload(event) {
             const file = event.target?.files?.[0];
             if (!file) return;
 
-            stopLiveCamera();
-
             const reader = new FileReader();
             reader.onload = function (e) {
                 selectedPlantDataUrl = e.target.result;
+                const uploadBox = document.getElementById('upload-options-container');
                 const previewImg = document.getElementById('image-preview');
                 const container = document.getElementById('image-preview-container');
                 const results = document.getElementById('plant-results');
 
+                if (uploadBox) uploadBox.classList.add('hidden');
                 if (previewImg) previewImg.src = selectedPlantDataUrl;
                 if (container) {
                     container.classList.remove('hidden');
@@ -3360,16 +3420,17 @@
         }
 
         function resetUpload() {
-            stopLiveCamera();
             const input = document.getElementById('plant-upload');
-            const fallbackInput = document.getElementById('plant-camera-fallback');
+            const camInput = document.getElementById('plant-camera-fallback');
+            const uploadBox = document.getElementById('upload-options-container');
             const container = document.getElementById('image-preview-container');
             const results = document.getElementById('plant-results');
 
             selectedPlantDataUrl = '';
             lastIdentifiedPlant = null;
             if (input) input.value = '';
-            if (fallbackInput) fallbackInput.value = '';
+            if (camInput) camInput.value = '';
+            if (uploadBox) uploadBox.classList.remove('hidden');
             if (container) {
                 container.classList.add('hidden');
                 container.classList.remove('flex');
@@ -3426,74 +3487,98 @@
                     const ctx = canvas.getContext('2d');
                     ctx.drawImage(img, 0, 0, w, h);
                     canvas.toBlob(
-                        blob => (blob ? resolve(blob) : reject(new Error('Image conversion failed'))),
+                        blob => (blob ? resolve(blob) : reject(new Error('Image compression failed'))),
                         'image/jpeg',
                         0.85
                     );
                 };
-                img.onerror = () => reject(new Error('Could not read selected image'));
+                img.onerror = () => reject(new Error('Could not read uploaded image'));
                 img.src = dataUrl;
             });
         }
 
-        async function queryPlantNetProject(project, blob) {
+        async function queryPlantNetProject(project, imageBlob, apiKey) {
             const formData = new FormData();
             formData.append('organs', 'auto');
-            formData.append('images', blob, 'plant.jpg');
+            formData.append('images', imageBlob, 'plant.jpg');
 
-            const endpoint = `https://my-api.plantnet.org/v2/identify/${encodeURIComponent(project)}?api-key=${encodeURIComponent(plantNetApiKey)}`;
+            const endpoint = `https://my-api.plantnet.org/v2/identify/${encodeURIComponent(project)}?api-key=${encodeURIComponent(apiKey)}&lang=en&nb-results=3`;
             const response = await fetch(endpoint, {
                 method: 'POST',
                 body: formData
             });
 
-            const data = await response.json().catch(() => ({}));
             if (!response.ok) {
-                const msg = data.message || `HTTP ${response.status}`;
-                const err = new Error(msg);
+                let detail = '';
+                try {
+                    const errJson = await response.json();
+                    detail = errJson.message || errJson.error || '';
+                } catch (_) {}
+                const err = new Error(detail || `Pl@ntNet HTTP ${response.status}`);
                 err.status = response.status;
                 throw err;
             }
-            return data;
+            return response.json();
         }
 
         async function identifyPlant() {
-            const btn = document.getElementById('identify-btn');
             const results = document.getElementById('plant-results');
-            if (!btn || !results || !selectedPlantDataUrl) return;
+            const btn = document.getElementById('identify-btn');
+            if (!results || !selectedPlantDataUrl) return;
 
-            btn.disabled = true;
-            btn.innerHTML = '<i class="ph-bold ph-spinner animate-spin"></i> Scanning with Pl@ntNet...';
+            const activeKey = (plantNetApiKey || DEFAULT_PLANTNET_KEY).trim();
+
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="ph-bold ph-spinner animate-spin"></i> Identifying with Pl@ntNet...';
+            }
+
+            results.classList.remove('hidden');
+            results.innerHTML = `
+                <div class="bg-white rounded-3xl p-5 shadow-sm border border-gray-100 flex items-center gap-3">
+                    <i class="ph-bold ph-spinner animate-spin text-2xl text-blue-600"></i>
+                    <div>
+                        <p class="text-sm font-bold text-gray-800">Analyzing leaf &amp; flower features...</p>
+                        <p class="text-xs text-gray-500">Querying Pl@ntNet botanical database</p>
+                    </div>
+                </div>
+            `;
 
             try {
-                const blob = await compressDataUrlToJpegBlob(selectedPlantDataUrl);
+                const jpegBlob = await compressDataUrlToJpegBlob(selectedPlantDataUrl);
                 let data;
                 try {
-                    data = await queryPlantNetProject('weurope', blob);
-                } catch (e) {
-                    if (e && (e.status === 401 || e.status === 403)) throw e;
-                    data = await queryPlantNetProject('all', blob);
+                    data = await queryPlantNetProject('weurope', jpegBlob, activeKey);
+                } catch (err) {
+                    if (err.status === 404 || err.status === 400) {
+                        data = await queryPlantNetProject('all', jpegBlob, activeKey);
+                    } else {
+                        throw err;
+                    }
                 }
 
-                const topMatch = data?.results?.[0];
-                if (!topMatch) {
-                    throw new Error('No matching plant species found. Try a clearer close-up of a leaf or flower.');
+                const matches = data?.results || [];
+                if (matches.length === 0) {
+                    throw new Error('No clear plant species match found. Try a closer photo of a leaf or blossom.');
                 }
 
-                const scorePct = Math.round((topMatch.score || 0) * 100);
-                const sciName = topMatch.species?.scientificNameWithoutAuthor || 'Unknown species';
-                const commonNames = topMatch.species?.commonNames || [];
-                const primaryName = commonNames.length > 0 ? commonNames[0] : sciName;
-                const family = topMatch.species?.family?.scientificNameWithoutAuthor || 'Botanical specimen';
-                const altNames = commonNames.length > 1
-                    ? `Also known as: ${commonNames.slice(1, 4).join(', ')}.`
-                    : `Classified under the ${family} family.`;
+                const top = matches[0];
+                const species = top.species || {};
+                const primaryName = (species.commonNames && species.commonNames[0]) || species.scientificNameWithoutAuthor || 'Unidentified Flora';
+                const sciName = species.scientificName || species.scientificNameWithoutAuthor || '';
+                const family = species.family?.scientificNameWithoutAuthor || 'Botanical specimen';
+                const scorePct = Math.max(1, Math.round((top.score || 0) * 100));
+                const altNames = (species.commonNames || []).slice(1, 4).join(', ') || 'Native / naturalized UK woodland species';
 
                 lastIdentifiedPlant = {
                     name: primaryName,
                     latin: sciName,
-                    photoDataUrl: selectedPlantDataUrl
+                    photoDataUrl: selectedPlantDataUrl,
+                    capturedCoords: [...currentUserLocation],
+                    capturedWithGps: isUsingLiveGps
                 };
+
+                const nearestSpot = getNearestLandmarkInfo(currentUserLocation);
 
                 results.innerHTML = `
                     <div class="bg-white rounded-3xl p-5 shadow-sm border border-green-100 flex flex-col gap-3">
@@ -3511,7 +3596,8 @@
                         </div>
                         <p class="text-xs text-gray-600 leading-relaxed">${escapeHtml(altNames)}</p>
                         <div class="pt-2 border-t border-gray-100 flex items-center gap-2">
-                            <select id="scan-sighting-location" class="bg-gray-100 rounded-xl px-3 py-2 text-base sm:text-xs font-medium text-gray-700 outline-none flex-1">
+                            <select id="scan-sighting-location" class="bg-gray-100 rounded-xl px-3 py-2 text-base sm:text-xs font-medium text-gray-700 outline-none flex-1 min-w-0">
+                                <option value="__current__">My Location (${escapeHtml(nearestSpot.label)})</option>
                                 <option value="Frog Pool">Near Frog Pool</option>
                                 <option value="Queen's Wood Cafe">Near Queen's Wood Cafe</option>
                                 <option value="Queenswood Road Entrance">Queenswood Road Entrance</option>
@@ -3525,48 +3611,26 @@
                         </div>
                     </div>
                 `;
-                results.classList.remove('hidden');
             } catch (err) {
-                const currentOrigin = window.location.origin;
-                const isOriginError = /origin not allowed|cors|403/i.test(err.message || '');
-                let extraHelp = '';
-
-                if (isOriginError) {
-                    if (currentOrigin && currentOrigin !== 'null') {
-                        extraHelp = `
-                            <div class="mt-2 pt-2 border-t border-red-200/70 flex flex-col gap-1.5">
-                                <span>Add this site URL to <b>Authorized websites</b> in your <a href="https://my.plantnet.org" target="_blank" rel="noopener" class="underline font-semibold">my.plantnet.org</a> API key settings:</span>
-                                <div class="flex items-center gap-1.5 bg-white/80 rounded-xl px-2.5 py-1.5 border border-red-200">
-                                    <code class="text-[11px] font-mono text-gray-800 truncate flex-1">${escapeHtml(currentOrigin)}</code>
-                                    <button type="button" onclick="copyTextFallback('${escapeHtml(currentOrigin)}', this)" class="bg-red-600 text-white px-2.5 py-1 rounded-lg text-[10px] font-bold shrink-0">Copy</button>
-                                </div>
-                            </div>
-                        `;
-                    } else {
-                        extraHelp = `
-                            <div class="mt-2 pt-2 border-t border-red-200/70">
-                                This preview runs inside a sandboxed frame (<code class="font-mono">Origin: null</code>), which Pl@ntNet blocks. Open your hosted GitHub Pages link and make sure its URL is added to <b>Authorized websites</b> at <b>my.plantnet.org</b>.
-                            </div>
-                        `;
-                    }
-                }
-
                 results.innerHTML = `
-                    <div class="bg-red-50 rounded-3xl p-4 border border-red-100 text-xs text-red-800 leading-relaxed">
-                        <span class="font-bold">Pl@ntNet Error:</span> ${escapeHtml(err.message)}
-                        ${extraHelp}
+                    <div class="bg-red-50 rounded-3xl p-4 border border-red-100 flex flex-col gap-1.5">
+                        <span class="text-xs font-bold text-red-800 flex items-center gap-1.5">
+                            <i class="ph-fill ph-warning-circle text-base"></i> Identification Notice
+                        </span>
+                        <p class="text-xs text-red-700 leading-relaxed">${escapeHtml(err.message || 'Unable to reach Pl@ntNet service.')}</p>
                     </div>
                 `;
-                results.classList.remove('hidden');
             } finally {
-                btn.disabled = false;
-                btn.innerHTML = '<i class="ph-bold ph-scan"></i> Identify Again';
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="ph-bold ph-scan"></i> Identify Plant';
+                }
             }
         }
 
         async function saveIdentifiedPlantToSightings() {
             if (!lastIdentifiedPlant) return;
-            const loc = document.getElementById('scan-sighting-location')?.value || 'Frog Pool';
+            const locValue = document.getElementById('scan-sighting-location')?.value || '__current__';
             const btn = document.getElementById('save-scan-sighting-btn');
 
             if (btn) {
@@ -3578,152 +3642,155 @@
                 ? await createThumbnailDataUrl(lastIdentifiedPlant.photoDataUrl, 240)
                 : '';
 
+            let pinnedCoords;
+            let locationLabel;
+            let isGpsPinned = false;
+
+            if (locValue === '__current__') {
+                pinnedCoords = Array.isArray(lastIdentifiedPlant.capturedCoords)
+                    ? [...lastIdentifiedPlant.capturedCoords]
+                    : [...currentUserLocation];
+                locationLabel = getNearestLandmarkInfo(pinnedCoords).label;
+                isGpsPinned = Boolean(lastIdentifiedPlant.capturedWithGps || isUsingLiveGps);
+            } else {
+                const resolved = resolveWoodlandPlace(locValue);
+                pinnedCoords = [...resolved.coords];
+                locationLabel = resolved.name;
+            }
+
             userSightings.unshift({
                 id: 'sighting_' + Date.now(),
                 category: 'plant',
                 name: lastIdentifiedPlant.name,
-                location: loc,
+                location: locationLabel,
+                coords: pinnedCoords,
+                isGpsPinned,
                 notes: `${lastIdentifiedPlant.latin} • Identified via Pl@ntNet`,
                 photo: thumb,
                 createdAt: new Date().toISOString()
             });
             saveUserSightings();
             renderUserSightings();
+            renderUserSightingMarkers();
 
             if (btn) {
                 btn.classList.remove('bg-emerald-600', 'hover:bg-emerald-700');
                 btn.classList.add('bg-gray-800');
-                btn.innerHTML = '<i class="ph-bold ph-check"></i> Saved to Home';
+                btn.innerHTML = '<i class="ph-bold ph-check"></i> Pinned to Map';
             }
         }
 
-        function copyTextFallback(text, btn) {
-            const temp = document.createElement('textarea');
-            temp.value = text;
-            temp.style.position = 'fixed';
-            temp.style.opacity = '0';
-            document.body.appendChild(temp);
-            temp.select();
-            try {
-                document.execCommand('copy');
-                if (btn) {
-                    const orig = btn.textContent;
-                    btn.textContent = 'Copied!';
-                    setTimeout(() => { btn.textContent = orig; }, 1500);
-                }
-            } catch (_) {}
-            document.body.removeChild(temp);
-        }
-
-        // --- Progressive Web App (PWA) Manifest, Icon, Install & Self-Update ---
+        // --- Progressive Web App (PWA) Installation & Home-Screen Icon Setup ---
         let deferredInstallPrompt = null;
-        let detectedUpdateVersion = null;
 
-        function generateAppIconPng(size) {
-            const canvas = document.createElement('canvas');
-            canvas.width = size;
-            canvas.height = size;
-            const ctx = canvas.getContext('2d');
-
-            const r = size * 0.22;
-            ctx.fillStyle = '#16a34a';
-            ctx.beginPath();
-            ctx.moveTo(r, 0);
-            ctx.lineTo(size - r, 0);
-            ctx.quadraticCurveTo(size, 0, size, r);
-            ctx.lineTo(size, size - r);
-            ctx.quadraticCurveTo(size, size, size - r, size);
-            ctx.lineTo(r, size);
-            ctx.quadraticCurveTo(0, size, 0, size - r);
-            ctx.lineTo(0, r);
-            ctx.quadraticCurveTo(0, 0, r, 0);
-            ctx.closePath();
-            ctx.fill();
-
-            ctx.strokeStyle = '#ffffff';
-            ctx.lineWidth = size * 0.065;
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-
-            const cx = size * 0.5;
-            const topY = size * 0.2;
-            const botY = size * 0.58;
-            const spread = size * 0.22;
-
-            ctx.beginPath();
-            ctx.moveTo(cx, topY);
-            ctx.quadraticCurveTo(cx - spread * 1.4, size * 0.34, cx - spread, botY);
-            ctx.arc(cx, botY, spread, Math.PI, 0, true);
-            ctx.quadraticCurveTo(cx + spread * 1.4, size * 0.34, cx, topY);
-            ctx.stroke();
-
-            ctx.beginPath();
-            ctx.moveTo(cx, size * 0.42);
-            ctx.lineTo(cx, size * 0.8);
-            ctx.stroke();
-
-            return canvas.toDataURL('image/png');
+        function isAppRunningStandalone() {
+            return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
         }
 
-        function setupPwaManifestAndIcons() {
-            const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-            if (isStandalone) {
-                const homeBanner = document.getElementById('home-install-banner');
-                const badge = document.getElementById('app-install-badge');
-                const desc = document.getElementById('app-install-desc');
-                const btn = document.getElementById('settings-install-btn');
-                if (homeBanner) homeBanner.classList.add('hidden');
-                if (badge) badge.textContent = 'Installed';
-                if (desc) desc.textContent = "You are running Queen's Wood in full-screen standalone app mode.";
-                if (btn) btn.classList.add('hidden');
-            }
+        function setupDynamicPwaAssets() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 512;
+            const ctx = canvas.getContext('2d');
+            if (ctx) {
+                const grad = ctx.createLinearGradient(0, 0, 512, 512);
+                grad.addColorStop(0, '#16a34a');
+                grad.addColorStop(1, '#065f46');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.roundRect(0, 0, 512, 512, 112);
+                ctx.fill();
 
-            try {
-                const icon192 = generateAppIconPng(192);
-                const icon512 = generateAppIconPng(512);
-                const appleLink = document.getElementById('apple-touch-icon-link');
-                if (appleLink) appleLink.href = icon192;
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 28;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.beginPath();
+                ctx.moveTo(256, 96);
+                ctx.bezierCurveTo(184, 160, 144, 224, 144, 288);
+                ctx.arc(256, 288, 112, Math.PI, 0, true);
+                ctx.bezierCurveTo(368, 224, 328, 160, 256, 96);
+                ctx.stroke();
 
-                const manifestObj = {
-                    name: "Queen's Wood",
+                ctx.beginPath();
+                ctx.moveTo(256, 208);
+                ctx.lineTo(256, 408);
+                ctx.moveTo(256, 280);
+                ctx.lineTo(204, 236);
+                ctx.moveTo(256, 320);
+                ctx.lineTo(308, 276);
+                ctx.stroke();
+
+                const iconDataUrl = canvas.toDataURL('image/png');
+                const appleIcon = document.getElementById('apple-touch-icon-link');
+                if (appleIcon) appleIcon.href = iconDataUrl;
+
+                const manifest = {
+                    name: "Queen's Wood Trail & Nature Guide",
                     short_name: "Queen's Wood",
                     description: "Explore Queen's Wood in Highgate with live trail navigation, flora identification, and wildlife sightings.",
                     start_url: window.location.href,
-                    display: "standalone",
-                    orientation: "portrait",
-                    background_color: "#ffffff",
-                    theme_color: "#16a34a",
+                    display: 'standalone',
+                    orientation: 'portrait',
+                    background_color: '#ffffff',
+                    theme_color: '#16a34a',
                     icons: [
-                        { src: icon192, sizes: "192x192", type: "image/png" },
-                        { src: icon512, sizes: "512x512", type: "image/png" }
+                        { src: iconDataUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
                     ]
                 };
-
-                const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+                const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
                 const manifestLink = document.getElementById('pwa-manifest-link');
-                if (manifestLink) manifestLink.href = URL.createObjectURL(blob);
-            } catch (e) {
-                // Ignore if restricted in sandboxed preview
+                if (manifestLink) manifestLink.href = URL.createObjectURL(manifestBlob);
+            }
+
+            updateInstallUiState();
+        }
+
+        function updateInstallUiState() {
+            const installed = isAppRunningStandalone();
+            const homeBanner = document.getElementById('home-install-banner');
+            const badge = document.getElementById('app-install-badge');
+            const desc = document.getElementById('app-install-desc');
+            const btn = document.getElementById('settings-install-btn');
+
+            if (installed) {
+                if (homeBanner) homeBanner.classList.add('hidden');
+                if (badge) {
+                    badge.textContent = 'Installed';
+                    badge.className = 'text-[10px] font-bold bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full';
+                }
+                if (desc) desc.textContent = "Queen's Wood is installed on your Home Screen and running in full-screen app mode.";
+                if (btn) {
+                    btn.innerHTML = '<i class="ph-bold ph-check-circle"></i> Installed on Home Screen';
+                    btn.className = 'w-full bg-gray-100 text-gray-600 text-xs font-semibold py-2.5 px-3 rounded-full flex items-center justify-center gap-1.5 cursor-default';
+                    btn.disabled = true;
+                }
             }
         }
 
         window.addEventListener('beforeinstallprompt', (e) => {
             e.preventDefault();
             deferredInstallPrompt = e;
+            updateInstallUiState();
+        });
+
+        window.addEventListener('appinstalled', () => {
+            deferredInstallPrompt = null;
+            updateInstallUiState();
         });
 
         async function triggerAppInstall() {
+            if (isAppRunningStandalone()) return;
             if (deferredInstallPrompt) {
                 deferredInstallPrompt.prompt();
-                const choice = await deferredInstallPrompt.userChoice.catch(() => null);
-                if (choice && choice.outcome === 'accepted') {
-                    deferredInstallPrompt = null;
-                    const homeBanner = document.getElementById('home-install-banner');
-                    if (homeBanner) homeBanner.classList.add('hidden');
-                }
-                return;
+                try {
+                    await deferredInstallPrompt.userChoice;
+                } catch (_) {}
+                deferredInstallPrompt = null;
+                updateInstallUiState();
+            } else {
+                openInstallGuideModal();
             }
-            openInstallGuideModal();
         }
 
         function openInstallGuideModal() {
@@ -3742,30 +3809,48 @@
             }
         }
 
-        function compareVersions(a, b) {
-            const pa = String(a || '0').split('.').map(n => parseInt(n, 10) || 0);
-            const pb = String(b || '0').split('.').map(n => parseInt(n, 10) || 0);
+        // --- App Version & Live Update Checker ---
+        let availableRemoteVersion = null;
+
+        function compareSemver(a, b) {
+            const pa = String(a || '0').replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+            const pb = String(b || '0').replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
             const len = Math.max(pa.length, pb.length);
             for (let i = 0; i < len; i++) {
-                const diff = (pa[i] || 0) - (pb[i] || 0);
-                if (diff !== 0) return diff > 0 ? 1 : -1;
+                const na = pa[i] || 0;
+                const nb = pb[i] || 0;
+                if (na > nb) return 1;
+                if (na < nb) return -1;
             }
             return 0;
         }
 
-        async function checkForAppUpdates(manual = false) {
-            const statusEl = document.getElementById('app-update-status');
-            const checkBtn = document.getElementById('check-updates-btn');
-            const applyBtn = document.getElementById('settings-apply-update-btn');
+        function revealUpdateAvailable(remoteVer) {
+            availableRemoteVersion = remoteVer;
             const homeBanner = document.getElementById('home-update-banner');
-            const homeSubtitle = document.getElementById('home-update-subtitle');
+            const homeSub = document.getElementById('home-update-subtitle');
+            const settingsStatus = document.getElementById('app-update-status');
+            const applyBtn = document.getElementById('settings-apply-update-btn');
 
-            if (!window.location.protocol.startsWith('http')) {
-                if (manual && statusEl) {
-                    statusEl.textContent = `Running local preview (v${APP_VERSION}). Host online to receive automatic updates.`;
-                }
-                return;
+            if (homeSub) {
+                homeSub.textContent = `Version v${remoteVer} is ready (you have v${APP_VERSION}). Tap to refresh.`;
             }
+            if (homeBanner) {
+                homeBanner.classList.remove('hidden');
+                homeBanner.classList.add('flex');
+            }
+            if (settingsStatus) {
+                settingsStatus.innerHTML = `<span class="text-indigo-700 font-semibold">Update v${escapeHtml(remoteVer)} available!</span> Your saved sightings and API keys will stay preserved.`;
+            }
+            if (applyBtn) {
+                applyBtn.classList.remove('hidden');
+                applyBtn.classList.add('flex');
+            }
+        }
+
+        async function checkForAppUpdates(manual = false) {
+            const checkBtn = document.getElementById('check-updates-btn');
+            const settingsStatus = document.getElementById('app-update-status');
 
             if (manual && checkBtn) {
                 checkBtn.disabled = true;
@@ -3773,39 +3858,30 @@
             }
 
             try {
-                const checkUrl = new URL(window.location.href);
-                checkUrl.searchParams.set('_qw_v', String(Date.now()));
-                const res = await fetch(checkUrl.toString(), { cache: 'no-store' });
-                if (!res.ok) throw new Error('Update check unavailable');
+                if (!window.location.protocol.startsWith('http')) {
+                    if (manual && settingsStatus) {
+                        settingsStatus.textContent = `Running local file (v${APP_VERSION}). Host on HTTPS to receive automatic updates.`;
+                    }
+                    return;
+                }
+
+                const url = new URL(window.location.href);
+                url.searchParams.set('_qw_vcheck', String(Date.now()));
+                const res = await fetch(url.toString(), { cache: 'no-store' });
+                if (!res.ok) throw new Error('Update check failed');
 
                 const htmlText = await res.text();
-                const match = htmlText.match(/<meta\s+name=["']app-version["']\s+content=["']([^"']+)["']/i);
-                const remoteVersion = match ? match[1].trim() : null;
+                const metaMatch = htmlText.match(/<meta\s+name=["']app-version["']\s+content=["']([^"']+)["']/i);
+                const remoteVersion = metaMatch ? metaMatch[1].trim() : null;
 
-                if (remoteVersion && compareVersions(remoteVersion, APP_VERSION) > 0) {
-                    detectedUpdateVersion = remoteVersion;
-                    if (homeSubtitle) {
-                        homeSubtitle.textContent = `Version ${remoteVersion} is available (you have v${APP_VERSION}).`;
-                    }
-                    if (homeBanner) {
-                        homeBanner.classList.remove('hidden');
-                        homeBanner.classList.add('flex');
-                    }
-                    if (statusEl) {
-                        statusEl.textContent = `Update ready: v${remoteVersion} available! Your saved sightings and settings will stay safe.`;
-                        statusEl.className = 'text-[11px] text-indigo-700 font-semibold leading-relaxed';
-                    }
-                    if (applyBtn) {
-                        applyBtn.classList.remove('hidden');
-                        applyBtn.classList.add('flex');
-                    }
-                } else if (manual && statusEl) {
-                    statusEl.textContent = `You're up to date on Queen's Wood v${APP_VERSION}.`;
-                    statusEl.className = 'text-[11px] text-emerald-700 font-semibold leading-relaxed';
+                if (remoteVersion && compareSemver(remoteVersion, APP_VERSION) > 0) {
+                    revealUpdateAvailable(remoteVersion);
+                } else if (manual && settingsStatus) {
+                    settingsStatus.innerHTML = `<span class="text-emerald-700 font-semibold">You're up to date (v${APP_VERSION}).</span> Latest trails and features are active.`;
                 }
             } catch (_) {
-                if (manual && statusEl) {
-                    statusEl.textContent = `Could not check for updates while offline (current version v${APP_VERSION}).`;
+                if (manual && settingsStatus) {
+                    settingsStatus.textContent = `Could not check for updates while offline. Current version: v${APP_VERSION}.`;
                 }
             } finally {
                 if (manual && checkBtn) {
@@ -3815,86 +3891,133 @@
             }
         }
 
-        function applyAppUpdate() {
-            const nextUrl = new URL(window.location.href);
-            nextUrl.searchParams.set('updated', detectedUpdateVersion || String(Date.now()));
-            window.location.replace(nextUrl.toString());
+        async function applyAppUpdate() {
+            try {
+                if ('caches' in window) {
+                    const names = await caches.keys();
+                    await Promise.all(names.map(name => caches.delete(name)));
+                }
+                if ('serviceWorker' in navigator) {
+                    const regs = await navigator.serviceWorker.getRegistrations();
+                    await Promise.all(regs.map(r => r.unregister()));
+                }
+            } catch (_) {}
+
+            const url = new URL(window.location.href);
+            url.searchParams.set('updated', availableRemoteVersion || String(Date.now()));
+            window.location.replace(url.toString());
         }
 
-        // --- Initialize Map & Markers ---
-        function initDirectionsMap() {
-            if (directionsMap) {
-                directionsMap.invalidateSize(true);
-                return;
-            }
+        // --- Initialize Map & App State on Load ---
+        document.addEventListener('DOMContentLoaded', () => {
+            setupDynamicPwaAssets();
 
-            const mapContainer = document.getElementById('directions-map');
-            if (!mapContainer || typeof L === 'undefined') return;
+            const versionBadge = document.getElementById('app-version-badge');
+            if (versionBadge) versionBadge.textContent = `v${APP_VERSION}`;
+            setTimeout(() => checkForAppUpdates(false), 1800);
 
+            document.addEventListener('click', (e) => {
+                const wrapper = document.getElementById('map-search-wrapper');
+                if (wrapper && !wrapper.contains(e.target)) {
+                    closeMapSearchSuggestions();
+                }
+                const startInput = document.getElementById('route-start');
+                const startDrop = document.getElementById('route-start-dropdown');
+                if (startDrop && startInput && !startDrop.contains(e.target) && e.target !== startInput) {
+                    closePlannerDropdown('start');
+                }
+                const endInput = document.getElementById('route-end');
+                const endDrop = document.getElementById('route-end-dropdown');
+                if (endDrop && endInput && !endDrop.contains(e.target) && e.target !== endInput) {
+                    closePlannerDropdown('end');
+                }
+            });
+
+            const pInput = document.getElementById('plantnet-key-input');
+            const cInput = document.getElementById('carto-key-input');
+            if (pInput) pInput.value = plantNetApiKey;
+            if (cInput) cInput.value = cartoApiKey;
+
+            renderUserSightings();
+            renderWoodlandGuide();
+            fetchQueensWoodWeather();
+
+            // Initialize Leaflet Map centered on Queen's Wood (Highgate)
             directionsMap = L.map('directions-map', {
                 zoomControl: false,
                 attributionControl: false
             }).setView([51.5820, -0.1428], 16);
 
-            let tileErrorCount = 0;
+            // Default Topographic Basemap (Esri World Topo Map) with OSM fallback
             topoTileLayer = L.tileLayer(
                 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
                 {
                     maxZoom: 19,
                     attribution: 'Tiles &copy; Esri'
                 }
-            ).addTo(directionsMap);
+            );
 
+            fallbackTileLayer = L.tileLayer(
+                'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+                {
+                    maxZoom: 19,
+                    attribution: '&copy; OpenStreetMap contributors'
+                }
+            );
+
+            let switchedToFallback = false;
             topoTileLayer.on('tileerror', () => {
-                tileErrorCount += 1;
-                if (tileErrorCount >= 3 && !fallbackTileLayer && directionsMap) {
-                    fallbackTileLayer = L.tileLayer(
-                        'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-                        { subdomains: 'abcd', maxZoom: 19 }
-                    ).addTo(directionsMap);
+                if (!switchedToFallback) {
+                    switchedToFallback = true;
+                    directionsMap.removeLayer(topoTileLayer);
+                    fallbackTileLayer.addTo(directionsMap);
                 }
             });
 
-            if (typeof ResizeObserver !== 'undefined') {
-                const observer = new ResizeObserver(() => {
-                    if (directionsMap) directionsMap.invalidateSize(true);
-                });
-                observer.observe(mapContainer);
-            }
+            topoTileLayer.addTo(directionsMap);
 
-            directionsMap.on('click', () => {
-                const pop = document.getElementById('map-credits-popover');
-                if (pop && !pop.classList.contains('hidden')) {
-                    pop.classList.add('hidden');
-                }
-                closeMapSearchSuggestions();
-            });
+            // Add Zoom Control to bottom-right above bottom nav bar
+            L.control.zoom({ position: 'bottomright' }).addTo(directionsMap);
 
-            const userLocationIcon = L.divIcon({
+            // User Location Marker with Directional Compass Arrow
+            const userIcon = L.divIcon({
                 className: 'custom-map-marker',
                 html: `
-                    <div id="user-compass-arrow" class="relative flex items-center justify-center w-12 h-12 transition-transform duration-150 ease-out" style="transform: rotate(0deg); transform-origin: center;">
-                        <span class="animate-ping absolute inline-flex h-6 w-6 rounded-full bg-blue-400 opacity-40"></span>
-                        <svg viewBox="0 0 24 24" class="w-7 h-7 text-blue-600 drop-shadow-lg" fill="currentColor" stroke="white" stroke-width="2">
-                            <path d="M12 3L4.5 20.5L12 17L19.5 20.5L12 3Z" />
-                        </svg>
+                    <div class="relative flex items-center justify-center w-9 h-9">
+                        <div class="absolute w-7 h-7 bg-blue-500 rounded-full animate-ping opacity-35"></div>
+                        <div id="user-compass-arrow" class="relative w-8 h-8 flex items-center justify-center transition-transform duration-150" style="transform: rotate(0deg);">
+                            <svg viewBox="0 0 36 36" class="w-8 h-8 drop-shadow">
+                                <polygon points="18,1 24,12 12,12" fill="#1d4ed8" stroke="#ffffff" stroke-width="1.5" stroke-linejoin="round"/>
+                                <circle cx="18" cy="20" r="8.5" fill="#2563eb" stroke="#ffffff" stroke-width="3"/>
+                            </svg>
+                        </div>
                     </div>
                 `,
-                iconSize: [48, 48],
-                iconAnchor: [24, 24]
+                iconSize: [36, 36],
+                iconAnchor: [18, 18],
+                popupAnchor: [0, -14]
             });
 
-            userLocationMarker = L.marker(currentUserLocation, { icon: userLocationIcon, zIndexOffset: 900 })
-                .addTo(directionsMap)
-                .bindPopup('<div class="text-xs font-bold text-blue-700">Your Location</div><div class="text-[11px] text-gray-500">Acquiring GPS...</div>');
+            userLocationMarker = L.marker(currentUserLocation, {
+                icon: userIcon,
+                zIndexOffset: 1000
+            }).addTo(directionsMap);
+            userLocationMarker.bindPopup(
+                '<div class="text-xs font-bold text-blue-700">Your Location</div><div class="text-[11px] text-gray-500">Queenswood Road Entrance</div>',
+                { autoPan: false }
+            );
 
+            // Request real-time device GPS position
+            startParkGpsTracking();
+
+            // Add Landmark & Entrance Pins with Direct Route Buttons
             locationMarkers = [];
             QUEEN_WOOD_LOCATIONS.forEach(loc => {
                 const customIcon = L.divIcon({
                     className: 'custom-map-marker',
                     html: `
                         <div class="${loc.color} text-white w-8 h-8 rounded-full flex items-center justify-center shadow-lg border-2 border-white cursor-pointer">
-                            <i class="ph-fill ${loc.icon} text-base pointer-events-none"></i>
+                            <i class="ph-fill ${loc.icon} text-sm pointer-events-none"></i>
                         </div>
                     `,
                     iconSize: [32, 32],
@@ -3904,22 +4027,21 @@
 
                 const marker = L.marker(loc.coords, {
                     icon: customIcon,
-                    draggable: false,
-                    keyboard: false,
-                    riseOnHover: true
+                    zIndexOffset: 500
                 }).addTo(directionsMap);
 
                 const popupEl = document.createElement('div');
-                popupEl.style.width = '164px';
+                popupEl.style.width = '168px';
                 popupEl.innerHTML = `
                     <div class="font-bold text-gray-800 text-xs pr-4 leading-snug">${escapeHtml(loc.name)}</div>
-                    <div class="text-[11px] text-gray-500 mb-2.5">${escapeHtml(loc.type)}</div>
+                    <div class="text-[11px] text-gray-500 mt-0.5 mb-2.5">${escapeHtml(loc.type)}</div>
                 `;
 
                 const routeBtn = document.createElement('button');
                 routeBtn.type = 'button';
                 routeBtn.className = 'w-full box-border bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold py-1.5 px-3 rounded-full shadow-sm flex items-center justify-center gap-1.5 transition-colors';
                 routeBtn.innerHTML = '<i class="ph-bold ph-navigation-arrow"></i> Route here';
+
                 L.DomEvent.disableClickPropagation(routeBtn);
                 routeBtn.addEventListener('click', (e) => {
                     e.stopPropagation();
@@ -3932,94 +4054,35 @@
                     autoPan: false,
                     closeButton: true,
                     offset: [0, -2],
-                    minWidth: 164,
+                    minWidth: 168,
                     maxWidth: 196
-                });
-
-                marker.on('popupopen', () => {
-                    const popup = marker.getPopup();
-                    if (popup && popup._updateLayout && popup._updatePosition) {
-                        popup._updateLayout();
-                        popup._updatePosition();
-                    }
                 });
 
                 locationMarkers.push({ location: loc, marker });
             });
 
-            rebuildAndRenderTrails();
-            setTimeout(() => directionsMap.invalidateSize(true), 120);
-        }
-
-        // --- App Bootstrap on DOMContentLoaded ---
-        document.addEventListener('DOMContentLoaded', () => {
-            setupPwaManifestAndIcons();
-
-            const versionBadge = document.getElementById('app-version-badge');
-            if (versionBadge) versionBadge.textContent = `v${APP_VERSION}`;
-
-            const pnInput = document.getElementById('plantnet-key-input');
-            const cartoInput = document.getElementById('carto-key-input');
-            if (pnInput) pnInput.value = plantNetApiKey;
-            if (cartoInput) cartoInput.value = cartoApiKey;
-
-            renderUserSightings();
-            renderWoodlandGuide();
-            fetchQueensWoodWeather();
-            initDirectionsMap();
-            startParkGpsTracking();
-            checkForAppUpdates(false);
-
-            document.addEventListener('click', (e) => {
-                const wrapper = document.getElementById('map-search-wrapper');
-                if (wrapper && !wrapper.contains(e.target)) {
-                    closeMapSearchSuggestions();
-                }
-                const planner = document.getElementById('page-route-planner');
-                if (planner && !planner.classList.contains('hidden') && !e.target.closest('#route-start') && !e.target.closest('#route-end') && !e.target.closest('#route-start-dropdown') && !e.target.closest('#route-end-dropdown')) {
-                    closePlannerDropdowns();
-                }
-            });
-        });
-
-        // --- Device Compass Integration ---
-        let compassInitialized = false;
-        function initCompass() {
-            if (compassInitialized) return;
-            if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-                DeviceOrientationEvent.requestPermission()
-                    .then(permissionState => {
-                        if (permissionState === 'granted') {
-                            startCompassListener();
-                        }
-                    })
-                    .catch(() => {});
-            } else {
-                startCompassListener();
-            }
-            compassInitialized = true;
-        }
-
-        function startCompassListener() {
-            window.addEventListener('deviceorientation', (e) => {
+            // Device Compass Rotation for User Marker
+            window.addEventListener('deviceorientation', (event) => {
                 let heading = null;
-                if (e.webkitCompassHeading !== undefined) {
-                    heading = e.webkitCompassHeading;
-                } else if (e.alpha !== null) {
-                    heading = 360 - e.alpha;
+                if (typeof event.webkitCompassHeading === 'number') {
+                    heading = event.webkitCompassHeading;
+                } else if (event.alpha !== null && typeof event.alpha === 'number') {
+                    heading = 360 - event.alpha;
                 }
-                if (heading !== null) {
+                if (heading !== null && !Number.isNaN(heading)) {
                     hasDeviceCompassHeading = true;
                     const compassEl = document.getElementById('user-compass-arrow');
                     if (compassEl) {
                         compassEl.style.transform = `rotate(${heading}deg)`;
                     }
                 }
-            }, true);
-        }
+            });
 
-        document.addEventListener('click', initCompass, { once: true });
-        document.addEventListener('touchstart', initCompass, { once: true });
+            // Load Queen's Wood footpath network & personal sighting pins
+            rebuildAndRenderTrails();
+            renderUserSightingMarkers();
+            setTimeout(() => directionsMap.invalidateSize(true), 120);
+        });
     </script>
 </body>
 </html>
