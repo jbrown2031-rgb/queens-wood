@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="description" content="Explore Queen's Wood in Highgate with live trail navigation, flora identification, wildlife sightings, and woodland guides.">
-    <meta name="app-version" content="1.2.8">
+    <meta name="app-version" content="1.2.9">
     <meta name="theme-color" content="#ffffff">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
@@ -863,7 +863,7 @@
         }
 
         // --- App Version, API Keys & Survey Endpoint ---
-        const APP_VERSION = '1.2.8';
+        const APP_VERSION = '1.2.9';
         const DEFAULT_PLANTNET_KEY = '2b10AwWzsi1yxZmzJmtsTaJ8iu';
         const DEFAULT_CARTO_KEY = 'cb1_5arr_1_a69c0835649c763d497668d0';
         const FORMSPREE_ENDPOINT = 'https://formspree.io/f/xyewqpwd';
@@ -880,6 +880,10 @@
         let currentRouteLayer = null;
         let activeRouteCoords = null;
         let activeRouteDestination = '';
+        let activeRouteGateway = null;
+        let routeEstimateSeq = 0;
+        const streetRouteCache = new Map();
+        const geocodePlaceCache = new Map();
         let locationMarkers = [];
         let liveCommunityObservations = [];
         let showTrailsEnabled = true;
@@ -1214,6 +1218,217 @@
             return { coords: pathCoords, distanceMeters: totalDist };
         }
 
+        // --- Hybrid Street (Outside) + Drawn Woodland Trail (Inside) Routing ---
+        const WOODLAND_BOUNDARY_POLYGON = [
+            [51.57998, -0.14345],
+            [51.58062, -0.14420],
+            [51.58110, -0.14695],
+            [51.58165, -0.14655],
+            [51.58245, -0.14515],
+            [51.58335, -0.14515],
+            [51.58398, -0.14160],
+            [51.58355, -0.14015],
+            [51.58302, -0.13825],
+            [51.58230, -0.13925],
+            [51.58130, -0.14065],
+            [51.58030, -0.14185]
+        ];
+
+        function isPointInPolygon(lat, lon, polygon) {
+            let inside = false;
+            for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+                const xi = polygon[i][0], yi = polygon[i][1];
+                const xj = polygon[j][0], yj = polygon[j][1];
+                const intersect = ((yi > lon) !== (yj > lon)) &&
+                    (lat < (xj - xi) * (lon - yi) / ((yj - yi) || 1e-12) + xi);
+                if (intersect) inside = !inside;
+            }
+            return inside;
+        }
+
+        function isInsideQueensWood(coords) {
+            if (!Array.isArray(coords) || coords.length < 2) return true;
+            const [lat, lon] = coords;
+
+            if (isPointInPolygon(lat, lon, WOODLAND_BOUNDARY_POLYGON)) {
+                return true;
+            }
+
+            // Also treat points immediately on the traced woodland paths (<= 35 m) as inside
+            const graph = woodGraph || buildFallbackGraph();
+            const nearestId = findNearestGraphNode(graph, coords);
+            if (nearestId && graph.nodes[nearestId]) {
+                const d = getDistanceMeters(lat, lon, graph.nodes[nearestId].lat, graph.nodes[nearestId].lon);
+                if (d <= 35) return true;
+            }
+            return false;
+        }
+
+        function getWoodlandEntrances() {
+            return QUEEN_WOOD_LOCATIONS.filter(loc => loc.type.toLowerCase().includes('entrance'));
+        }
+
+        function estimateOutsideToInsideDistance(outsideCoords, insideCoords) {
+            const graph = woodGraph || buildFallbackGraph();
+            const entrances = getWoodlandEntrances();
+            let bestTotal = Infinity;
+            let bestEntrance = entrances[0];
+
+            entrances.forEach(ent => {
+                const roadEst = getDistanceMeters(outsideCoords[0], outsideCoords[1], ent.coords[0], ent.coords[1]) * 1.25;
+                const trailSeg = findShortestTrailPath(graph, ent.coords, insideCoords);
+                const total = roadEst + trailSeg.distanceMeters;
+                if (total < bestTotal) {
+                    bestTotal = total;
+                    bestEntrance = ent;
+                }
+            });
+
+            return { totalMeters: bestTotal, bestEntrance };
+        }
+
+        async function fetchStreetRoute(fromCoords, toCoords, mode = 'walk') {
+            const directDist = getDistanceMeters(fromCoords[0], fromCoords[1], toCoords[0], toCoords[1]);
+            if (directDist < 12) {
+                return { coords: [fromCoords, toCoords], distanceMeters: directDist, isRoadRouted: true };
+            }
+
+            const cacheKey = `${mode}:${fromCoords[0].toFixed(5)},${fromCoords[1].toFixed(5)}->${toCoords[0].toFixed(5)},${toCoords[1].toFixed(5)}`;
+            if (streetRouteCache.has(cacheKey)) {
+                return streetRouteCache.get(cacheKey);
+            }
+
+            const profile = mode === 'bike' ? 'bike' : 'foot';
+            const endpoints = [
+                `https://routing.openstreetmap.de/routed-${profile}/route/v1/${profile}/${fromCoords[1]},${fromCoords[0]};${toCoords[1]},${toCoords[0]}?overview=full&geometries=geojson`,
+                `https://router.project-osrm.org/route/v1/driving/${fromCoords[1]},${fromCoords[0]};${toCoords[1]},${toCoords[0]}?overview=full&geometries=geojson`
+            ];
+
+            for (const url of endpoints) {
+                const controller = new AbortController();
+                const timer = setTimeout(() => controller.abort(), 4500);
+                try {
+                    const res = await fetch(url, { signal: controller.signal });
+                    clearTimeout(timer);
+                    if (!res.ok) continue;
+
+                    const data = await res.json();
+                    const route = data?.routes?.[0];
+                    const rawGeoCoords = route?.geometry?.coordinates;
+                    if (Array.isArray(rawGeoCoords) && rawGeoCoords.length >= 2) {
+                        const latLngs = rawGeoCoords.map(([lon, lat]) => [lat, lon]);
+                        latLngs.unshift(fromCoords);
+                        latLngs.push(toCoords);
+
+                        const result = {
+                            coords: latLngs,
+                            distanceMeters: typeof route.distance === 'number' ? route.distance : directDist * 1.25,
+                            isRoadRouted: true
+                        };
+                        streetRouteCache.set(cacheKey, result);
+                        return result;
+                    }
+                } catch (_) {
+                    clearTimeout(timer);
+                }
+            }
+
+            // Offline/network fallback if street router is unreachable
+            const fallbackResult = {
+                coords: [fromCoords, toCoords],
+                distanceMeters: directDist * 1.25,
+                isRoadRouted: false
+            };
+            return fallbackResult;
+        }
+
+        function mergeRouteSegments(segA, segB) {
+            const combined = [...segA];
+            segB.forEach(pt => {
+                const last = combined[combined.length - 1];
+                if (!last || getDistanceMeters(last[0], last[1], pt[0], pt[1]) >= 1.5) {
+                    combined.push(pt);
+                }
+            });
+            return combined;
+        }
+
+        async function computeHybridRoute(startCoords, endCoords, mode = 'walk') {
+            const graph = woodGraph || buildFallbackGraph();
+            const startInWood = isInsideQueensWood(startCoords);
+            const endInWood = isInsideQueensWood(endCoords);
+
+            // Case 1: Both points inside Queen's Wood -> follow drawn woodland paths only
+            if (startInWood && endInWood) {
+                const trailRes = findShortestTrailPath(graph, startCoords, endCoords);
+                return {
+                    coords: trailRes.coords,
+                    roadCoords: [],
+                    trailCoords: trailRes.coords,
+                    distanceMeters: trailRes.distanceMeters,
+                    gateway: null,
+                    routeType: 'woodland'
+                };
+            }
+
+            // Case 2: Start is outside Queen's Wood, Destination is inside -> roads to best entrance + drawn woodland paths
+            if (!startInWood && endInWood) {
+                const entrances = getWoodlandEntrances();
+                const ranked = entrances.map(ent => {
+                    const trailPart = findShortestTrailPath(graph, ent.coords, endCoords);
+                    const estRoad = getDistanceMeters(startCoords[0], startCoords[1], ent.coords[0], ent.coords[1]) * 1.22;
+                    return { ent, trailPart, estTotal: estRoad + trailPart.distanceMeters };
+                }).sort((a, b) => a.estTotal - b.estTotal);
+
+                const chosen = ranked[0];
+                const roadPart = await fetchStreetRoute(startCoords, chosen.ent.coords, mode);
+                const merged = mergeRouteSegments(roadPart.coords, chosen.trailPart.coords);
+
+                return {
+                    coords: merged,
+                    roadCoords: roadPart.coords,
+                    trailCoords: chosen.trailPart.coords,
+                    distanceMeters: roadPart.distanceMeters + chosen.trailPart.distanceMeters,
+                    gateway: chosen.ent,
+                    routeType: 'hybrid-enter'
+                };
+            }
+
+            // Case 3: Start is inside Queen's Wood, Destination is outside -> drawn woodland paths to best entrance + roads
+            if (startInWood && !endInWood) {
+                const entrances = getWoodlandEntrances();
+                const ranked = entrances.map(ent => {
+                    const trailPart = findShortestTrailPath(graph, startCoords, ent.coords);
+                    const estRoad = getDistanceMeters(ent.coords[0], ent.coords[1], endCoords[0], endCoords[1]) * 1.22;
+                    return { ent, trailPart, estTotal: trailPart.distanceMeters + estRoad };
+                }).sort((a, b) => a.estTotal - b.estTotal);
+
+                const chosen = ranked[0];
+                const roadPart = await fetchStreetRoute(chosen.ent.coords, endCoords, mode);
+                const merged = mergeRouteSegments(chosen.trailPart.coords, roadPart.coords);
+
+                return {
+                    coords: merged,
+                    roadCoords: roadPart.coords,
+                    trailCoords: chosen.trailPart.coords,
+                    distanceMeters: chosen.trailPart.distanceMeters + roadPart.distanceMeters,
+                    gateway: chosen.ent,
+                    routeType: 'hybrid-exit'
+                };
+            }
+
+            // Case 4: Both points outside Queen's Wood -> follow roads
+            const roadOnly = await fetchStreetRoute(startCoords, endCoords, mode);
+            return {
+                coords: roadOnly.coords,
+                roadCoords: roadOnly.coords,
+                trailCoords: [],
+                distanceMeters: roadOnly.distanceMeters,
+                gateway: null,
+                routeType: 'road'
+            };
+        }
+
         // --- Navigation & Tab Switching ---
         function switchTab(tabName) {
             document.querySelectorAll('.tab-content').forEach(section => {
@@ -1320,8 +1535,10 @@
             }
 
             listEl.innerHTML = matches.map(loc => {
-                const routeInfo = findShortestTrailPath(graph, currentUserLocation, loc.coords);
-                const walkMins = Math.max(1, Math.round(routeInfo.distanceMeters / 75));
+                const distMeters = isInsideQueensWood(currentUserLocation)
+                    ? findShortestTrailPath(graph, currentUserLocation, loc.coords).distanceMeters
+                    : estimateOutsideToInsideDistance(currentUserLocation, loc.coords).totalMeters;
+                const walkMins = Math.max(1, Math.round(distMeters / 75));
                 const safeNameAttr = escapeHtml(loc.name);
 
                 return `
@@ -1468,6 +1685,47 @@
             return { name: 'Frog Pool', coords: [51.58179, -0.14290] };
         }
 
+        async function resolveWoodlandPlaceAsync(label) {
+            const cleaned = (label || '').trim();
+            const lower = cleaned.toLowerCase();
+            if (!lower || lower === 'your location' || lower === 'current location' || lower === 'my location') {
+                return { name: 'Your Location', coords: currentUserLocation };
+            }
+
+            const exact = QUEEN_WOOD_LOCATIONS.find(loc => loc.name.toLowerCase() === lower);
+            if (exact) return exact;
+
+            const partial = QUEEN_WOOD_LOCATIONS.find(
+                loc =>
+                    loc.name.toLowerCase().includes(lower) ||
+                    lower.includes(loc.name.toLowerCase()) ||
+                    loc.type.toLowerCase().includes(lower)
+            );
+            if (partial) return partial;
+
+            if (geocodePlaceCache.has(lower)) {
+                return geocodePlaceCache.get(lower);
+            }
+
+            try {
+                const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=gb&viewbox=-0.25,51.63,-0.05,51.50&q=${encodeURIComponent(cleaned + ', London')}`;
+                const res = await fetch(url);
+                if (res.ok) {
+                    const items = await res.json();
+                    if (Array.isArray(items) && items.length > 0) {
+                        const resolved = {
+                            name: cleaned,
+                            coords: [parseFloat(items[0].lat), parseFloat(items[0].lon)]
+                        };
+                        geocodePlaceCache.set(lower, resolved);
+                        return resolved;
+                    }
+                }
+            } catch (_) {}
+
+            return resolveWoodlandPlace(label);
+        }
+
         function openRoutePlanner(destinationName) {
             switchTab('directions');
             const planner = document.getElementById('page-route-planner');
@@ -1582,29 +1840,67 @@
             const bikeBtn = document.getElementById('mode-btn-bike');
             const walkIcon = document.getElementById('mode-icon-walk');
             const bikeIcon = document.getElementById('mode-icon-bike');
+            const walkTime = document.getElementById('route-mode-walk-time');
+            const bikeTime = document.getElementById('route-mode-bike-time');
 
             if (selectedTravelMode === 'walk') {
-                if (walkBtn) walkBtn.className = 'flex flex-col items-center text-blue-600 transition-colors';
-                if (walkIcon) walkIcon.className = 'bg-blue-100 p-2 rounded-full mb-1';
-                if (bikeBtn) bikeBtn.className = 'flex flex-col items-center text-gray-400 hover:text-gray-600 transition-colors';
-                if (bikeIcon) bikeIcon.className = 'p-2 rounded-full mb-1';
+                if (walkBtn) {
+                    walkBtn.classList.remove('text-gray-400', 'hover:text-gray-600');
+                    walkBtn.classList.add('text-blue-600');
+                }
+                if (walkIcon) walkIcon.classList.add('bg-blue-100');
+                if (walkTime) {
+                    walkTime.classList.remove('font-medium');
+                    walkTime.classList.add('font-bold');
+                }
+                if (bikeBtn) {
+                    bikeBtn.classList.remove('text-blue-600');
+                    bikeBtn.classList.add('text-gray-400', 'hover:text-gray-600');
+                }
+                if (bikeIcon) bikeIcon.classList.remove('bg-blue-100');
+                if (bikeTime) {
+                    bikeTime.classList.remove('font-bold');
+                    bikeTime.classList.add('font-medium');
+                }
             } else {
-                if (bikeBtn) bikeBtn.className = 'flex flex-col items-center text-blue-600 transition-colors';
-                if (bikeIcon) bikeIcon.className = 'bg-blue-100 p-2 rounded-full mb-1';
-                if (walkBtn) walkBtn.className = 'flex flex-col items-center text-gray-400 hover:text-gray-600 transition-colors';
-                if (walkIcon) walkIcon.className = 'p-2 rounded-full mb-1';
+                if (bikeBtn) {
+                    bikeBtn.classList.remove('text-gray-400', 'hover:text-gray-600');
+                    bikeBtn.classList.add('text-blue-600');
+                }
+                if (bikeIcon) bikeIcon.classList.add('bg-blue-100');
+                if (bikeTime) {
+                    bikeTime.classList.remove('font-medium');
+                    bikeTime.classList.add('font-bold');
+                }
+                if (walkBtn) {
+                    walkBtn.classList.remove('text-blue-600');
+                    walkBtn.classList.add('text-gray-400', 'hover:text-gray-600');
+                }
+                if (walkIcon) walkIcon.classList.remove('bg-blue-100');
+                if (walkTime) {
+                    walkTime.classList.remove('font-bold');
+                    walkTime.classList.add('font-medium');
+                }
             }
+
             updateRouteEstimate();
         }
 
-        function updateRouteEstimate() {
+        async function updateRouteEstimate() {
+            const seq = ++routeEstimateSeq;
             const startText = document.getElementById('route-start')?.value || 'Your Location';
             const endText = document.getElementById('route-end')?.value || 'Frog Pool';
-            const startPlace = resolveWoodlandPlace(startText);
-            const endPlace = resolveWoodlandPlace(endText);
+            const distLabel = document.getElementById('route-distance-label');
+            if (distLabel) distLabel.textContent = 'Calculating route...';
 
-            const graph = woodGraph || buildFallbackGraph();
-            const result = findShortestTrailPath(graph, startPlace.coords, endPlace.coords);
+            const [startPlace, endPlace] = await Promise.all([
+                resolveWoodlandPlaceAsync(startText),
+                resolveWoodlandPlaceAsync(endText)
+            ]);
+            if (seq !== routeEstimateSeq) return;
+
+            const result = await computeHybridRoute(startPlace.coords, endPlace.coords, selectedTravelMode);
+            if (seq !== routeEstimateSeq) return;
 
             const walkMins = Math.max(1, Math.round(result.distanceMeters / 75));
             const bikeMins = Math.max(1, Math.round(result.distanceMeters / 200));
@@ -1615,12 +1911,20 @@
             const walkLabel = document.getElementById('route-mode-walk-time');
             const bikeLabel = document.getElementById('route-mode-bike-time');
             const durLabel = document.getElementById('route-duration-label');
-            const distLabel = document.getElementById('route-distance-label');
+
+            let routeDesc = 'Woodland footpath route';
+            if (result.routeType === 'hybrid-enter' && result.gateway) {
+                routeDesc = `Roads + trail via ${result.gateway.name}`;
+            } else if (result.routeType === 'hybrid-exit' && result.gateway) {
+                routeDesc = `Trail + roads via ${result.gateway.name}`;
+            } else if (result.routeType === 'road') {
+                routeDesc = 'Street & footpath route';
+            }
 
             if (walkLabel) walkLabel.textContent = `${walkMins} min`;
             if (bikeLabel) bikeLabel.textContent = `${bikeMins} min`;
             if (durLabel) durLabel.textContent = selectedTravelMode === 'bike' ? `${bikeMins} min` : `${walkMins} min`;
-            if (distLabel) distLabel.textContent = `${distText} • Woodland footpath route`;
+            if (distLabel) distLabel.textContent = `${distText} • ${routeDesc}`;
         }
 
         function computeBearingDegrees(lat1, lon1, lat2, lon2) {
@@ -1738,13 +2042,29 @@
             const nextPt = activeRouteCoords[Math.min(closestIdx + 1, lastIdx)];
             const currentBearing = computeBearingDegrees(startPt[0], startPt[1], nextPt[0], nextPt[1]);
             const cardinal = getCardinalDirection(currentBearing);
+            const currentlyInWood = isInsideQueensWood(userCoords);
+
+            if (activeRouteGateway) {
+                const distToGate = getDistanceMeters(userCoords[0], userCoords[1], activeRouteGateway.coords[0], activeRouteGateway.coords[1]);
+                if (!currentlyInWood && distToGate <= 30) {
+                    if (arrowBox) arrowBox.innerHTML = getTurnArrowSvg('straight', 'w-8 h-8');
+                    if (distEl) distEl.textContent = formatNavMeters(distToGate);
+                    if (headingEl) headingEl.textContent = cardinal;
+                    if (instrEl) instrEl.textContent = `Enter Queen's Wood at ${activeRouteGateway.name}`;
+                    return;
+                }
+            }
 
             if (turns.length > 0) {
                 const nextTurn = turns[0];
                 if (arrowBox) arrowBox.innerHTML = getTurnArrowSvg(nextTurn.turnType, 'w-8 h-8');
                 if (distEl) distEl.textContent = formatNavMeters(nextTurn.distance);
                 if (headingEl) headingEl.textContent = cardinal;
-                if (instrEl) instrEl.textContent = nextTurn.label;
+                if (instrEl) {
+                    instrEl.textContent = currentlyInWood
+                        ? nextTurn.label
+                        : nextTurn.label.replace('woodland path', 'road');
+                }
 
                 if (turns.length > 1 && thenPill && thenArrow) {
                     thenArrow.innerHTML = getTurnArrowSvg(turns[1].turnType, 'w-4 h-4');
@@ -1758,7 +2078,11 @@
                 if (arrowBox) arrowBox.innerHTML = getTurnArrowSvg('straight', 'w-8 h-8');
                 if (distEl) distEl.textContent = formatNavMeters(distToDest);
                 if (headingEl) headingEl.textContent = cardinal;
-                if (instrEl) instrEl.textContent = `Head ${cardinal.toLowerCase()} toward ${activeRouteDestination}`;
+                if (instrEl) {
+                    instrEl.textContent = (!currentlyInWood && activeRouteGateway)
+                        ? `Follow road toward ${activeRouteGateway.name}`
+                        : `Head ${cardinal.toLowerCase()} toward ${activeRouteDestination}`;
+                }
                 if (thenPill && thenArrow) {
                     thenArrow.innerHTML = getTurnArrowSvg('arrive', 'w-4 h-4');
                     thenPill.classList.remove('hidden');
@@ -1774,6 +2098,7 @@
             }
             activeRouteCoords = null;
             activeRouteDestination = '';
+            activeRouteGateway = null;
 
             const banner = document.getElementById('active-route-banner');
             const topBar = document.getElementById('nav-directions-topbar');
@@ -1794,14 +2119,15 @@
             }
         }
 
-        function startNavigation() {
+        async function startNavigation() {
             const startText = document.getElementById('route-start')?.value || 'Your Location';
             const endText = document.getElementById('route-end')?.value || 'Frog Pool';
-            const startPlace = resolveWoodlandPlace(startText);
-            const endPlace = resolveWoodlandPlace(endText);
+            const [startPlace, endPlace] = await Promise.all([
+                resolveWoodlandPlaceAsync(startText),
+                resolveWoodlandPlaceAsync(endText)
+            ]);
 
-            const graph = woodGraph || buildFallbackGraph();
-            const result = findShortestTrailPath(graph, startPlace.coords, endPlace.coords);
+            const result = await computeHybridRoute(startPlace.coords, endPlace.coords, selectedTravelMode);
 
             clearActiveRoute();
             closeRoutePlanner();
@@ -1809,6 +2135,7 @@
 
             activeRouteCoords = result.coords;
             activeRouteDestination = endPlace.name;
+            activeRouteGateway = result.gateway || null;
 
             if (directionsMap) {
                 currentRouteLayer = L.layerGroup().addTo(directionsMap);
@@ -1836,6 +2163,16 @@
                     lineCap: 'round',
                     lineJoin: 'round'
                 }).addTo(currentRouteLayer);
+
+                if (result.gateway) {
+                    L.circleMarker(result.gateway.coords, {
+                        radius: 7,
+                        color: '#ffffff',
+                        weight: 2.5,
+                        fillColor: '#16a34a',
+                        fillOpacity: 1
+                    }).addTo(currentRouteLayer).bindTooltip(result.gateway.name, { direction: 'top' });
+                }
 
                 L.circleMarker(startPlace.coords, {
                     radius: 8,
@@ -1866,6 +2203,15 @@
                 ? `${(result.distanceMeters / 1000).toFixed(2)} km`
                 : `${Math.round(result.distanceMeters)} m`;
 
+            let viaLabel = 'via woodland trails';
+            if (result.routeType === 'hybrid-enter' && result.gateway) {
+                viaLabel = `via roads & ${result.gateway.name}`;
+            } else if (result.routeType === 'hybrid-exit' && result.gateway) {
+                viaLabel = `via ${result.gateway.name} & roads`;
+            } else if (result.routeType === 'road') {
+                viaLabel = 'via streets & footpaths';
+            }
+
             const banner = document.getElementById('active-route-banner');
             const titleEl = document.getElementById('active-route-title');
             const metaEl = document.getElementById('active-route-meta');
@@ -1876,7 +2222,7 @@
             const creditsWrapper = document.getElementById('map-credits-wrapper');
 
             if (titleEl) titleEl.textContent = `${startPlace.name} → ${endPlace.name}`;
-            if (metaEl) metaEl.textContent = `${mins} min • ${distText} via woodland trails`;
+            if (metaEl) metaEl.textContent = `${mins} min • ${distText} ${viaLabel}`;
             if (iconEl) {
                 iconEl.className = selectedTravelMode === 'bike'
                     ? 'ph-bold ph-bicycle text-xl'
