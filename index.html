@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="description" content="Explore Queen's Wood in Highgate with live trail navigation, flora identification, wildlife sightings, and woodland guides.">
-    <meta name="app-version" content="1.2.6">
+    <meta name="app-version" content="1.2.8">
     <meta name="theme-color" content="#ffffff">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
@@ -16,7 +16,7 @@
     <title>Queen's Wood</title>
     
     <!-- Fonts, Icons, and Tailwind -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/regular/style.css" onerror="this.onerror=null;this.href='https://unpkg.com/@phosphor-icons/web@2.1.2/src/regular/style.css';">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/bold/style.css" onerror="this.onerror=null;this.href='https://unpkg.com/@phosphor-icons/web@2.1.2/src/bold/style.css';">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/fill/style.css" onerror="this.onerror=null;this.href='https://unpkg.com/@phosphor-icons/web@2.1.2/src/fill/style.css';">
@@ -709,7 +709,7 @@
             <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex flex-col gap-3">
                 <div class="flex items-center justify-between">
                     <span class="font-bold text-gray-800 text-sm">App Updates</span>
-                    <span id="app-version-badge" class="text-[10px] font-bold bg-gray-100 text-gray-700 px-2.5 py-0.5 rounded-full">v1.2.6</span>
+                    <span id="app-version-badge" class="text-[10px] font-bold bg-gray-100 text-gray-700 px-2.5 py-0.5 rounded-full">v1.2.8</span>
                 </div>
                 <p id="app-update-status" class="text-[11px] text-gray-500 leading-relaxed">
                     Queen's Wood checks automatically for new trails and features whenever you open the app online. Your saved sightings stay safe during updates.
@@ -863,433 +863,80 @@
         }
 
         // --- App Version, API Keys & Survey Endpoint ---
-        const APP_VERSION = '1.2.6';
+        const APP_VERSION = '1.2.8';
         const DEFAULT_PLANTNET_KEY = '2b10AwWzsi1yxZmzJmtsTaJ8iu';
         const DEFAULT_CARTO_KEY = 'cb1_5arr_1_a69c0835649c763d497668d0';
-        const FORMSPREE_ENDPOINT = 'https://formspree.io/f/xanyqwer';
-
+        const FORMSPREE_ENDPOINT = 'https://formspree.io/f/xyewqpwd';
         let plantNetApiKey = safeGetStorage('qw_plantnet_key', DEFAULT_PLANTNET_KEY);
         let cartoApiKey = safeGetStorage('qw_carto_key', DEFAULT_CARTO_KEY);
 
-        // --- App, Map & GPS State ---
-        let currentTab = 'home';
+        // --- Map & Location State ---
         let directionsMap = null;
         let topoTileLayer = null;
         let fallbackTileLayer = null;
-        let trailOverlayLayer = null;
-        let showTrailsEnabled = true;
-        let currentRouteLayer = null;
-        let activeNavigationState = null;
-
-        const FALLBACK_USER_LOCATION = [51.580083, -0.143348];
-        let currentUserLocation = [...FALLBACK_USER_LOCATION];
         let userLocationMarker = null;
         let userAccuracyCircle = null;
-        let gpsWatchId = null;
-        let isUsingLiveGps = false;
-        let hasDeviceCompassHeading = false;
+        let trailOverlayLayer = null;
+        let currentRouteLayer = null;
+        let activeRouteCoords = null;
+        let activeRouteDestination = '';
         let locationMarkers = [];
         let liveCommunityObservations = [];
+        let showTrailsEnabled = true;
 
-        // --- Camera & Sighting Photo State ---
-        let activeCameraStream = null;
-        let currentCameraFacing = 'environment';
-        let currentCameraZoom = 1;
-        let cameraHardwareCaps = {
-            focusModes: [],
-            supportsPoi: false,
-            focusDistance: null
-        };
-        let pendingSightingPhotoDataUrl = '';
+        const FALLBACK_USER_LOCATION = [51.58034, -0.14191];
+        let currentUserLocation = [...FALLBACK_USER_LOCATION];
+        let isUsingLiveGps = false;
+        let gpsWatchId = null;
+        let hasDeviceCompassHeading = false;
 
-        // --- Key Landmarks & Entrances in Queen's Wood ---
+        // --- Exact Queen's Wood Landmarks & Entrances ---
         const QUEEN_WOOD_LOCATIONS = [
             {
-                name: 'Queenswood Road Entrance',
-                type: 'South-West Woodland Entrance',
-                coords: [51.580083, -0.143348],
-                icon: 'ph-signpost',
-                color: 'bg-emerald-600'
-            },
-            {
                 name: "Queen's Wood Cafe",
-                type: 'Community Organic Cafe (Lodge 42)',
-                coords: [51.581317, -0.146159],
-                icon: 'ph-coffee',
-                color: 'bg-amber-600'
+                coords: [51.58154, -0.14634],
+                type: "Cafe & Lodge 42",
+                icon: "ph-coffee",
+                color: "bg-amber-600"
             },
             {
-                name: 'Muswell Hill Road Entrance',
-                type: 'North-West Woodland Entrance',
-                coords: [51.583263, -0.144965],
-                icon: 'ph-signpost',
-                color: 'bg-emerald-600'
-            },
-            {
-                name: 'Connaught Gardens Entrance',
-                type: 'North-East Woodland Entrance',
-                coords: [51.583835, -0.141586],
-                icon: 'ph-signpost',
-                color: 'bg-emerald-600'
-            },
-            {
-                name: 'Wood Vale Entrance',
-                type: 'East Woodland Entrance',
-                coords: [51.58281, -0.139341],
-                icon: 'ph-signpost',
-                color: 'bg-emerald-600'
-            },
-            {
-                name: 'Frog Pool',
-                type: 'Historic Wildlife & Amphibian Pond',
+                name: "Frog Pool",
                 coords: [51.58179, -0.14290],
-                icon: 'ph-waves',
-                color: 'bg-blue-600'
+                type: "Wildlife Pond",
+                icon: "ph-drop",
+                color: "bg-teal-600"
+            },
+            {
+                name: "Queenswood Road Entrance",
+                coords: [51.58034, -0.14191],
+                type: "South Entrance",
+                icon: "ph-signpost",
+                color: "bg-green-700"
+            },
+            {
+                name: "Muswell Hill Road Entrance",
+                coords: [51.58110, -0.14686],
+                type: "West Entrance",
+                icon: "ph-signpost",
+                color: "bg-green-700"
+            },
+            {
+                name: "Wood Vale Entrance",
+                coords: [51.58302, -0.13837],
+                type: "East Entrance",
+                icon: "ph-signpost",
+                color: "bg-green-700"
+            },
+            {
+                name: "Connaught Gardens Entrance",
+                coords: [51.58390, -0.14161],
+                type: "North Entrance",
+                icon: "ph-signpost",
+                color: "bg-green-700"
             }
         ];
 
-        // --- Live Autofocus Camera Viewfinder ---
-        function openNativeCameraFallback() {
-            stopLiveCamera(true);
-            const fallbackInput = document.getElementById('plant-camera-fallback');
-            if (fallbackInput) fallbackInput.click();
-        }
-
-        async function applyTrackFocusConstraints(track, constraintList) {
-            if (!track || typeof track.applyConstraints !== 'function') return false;
-            for (const item of constraintList) {
-                try {
-                    await track.applyConstraints({ advanced: [item] });
-                    return true;
-                } catch (_) {
-                    // Try next supported constraint combination
-                }
-            }
-            return false;
-        }
-
-        async function resetContinuousAutofocus() {
-            const track = activeCameraStream?.getVideoTracks()?.[0];
-            const afLabel = document.getElementById('camera-af-label');
-            const afDot = document.getElementById('camera-af-dot');
-            if (!track) return;
-
-            if (cameraHardwareCaps.focusModes.includes('continuous')) {
-                await applyTrackFocusConstraints(track, [{ focusMode: 'continuous' }]);
-                if (afLabel) afLabel.textContent = 'AF Auto';
-                if (afDot) afDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
-            }
-        }
-
-        async function setManualFocusDistance(rawVal) {
-            const track = activeCameraStream?.getVideoTracks()?.[0];
-            const afLabel = document.getElementById('camera-af-label');
-            const afDot = document.getElementById('camera-af-dot');
-            const distRange = cameraHardwareCaps.focusDistance;
-            if (!track || !distRange) return;
-
-            const t = Math.max(0, Math.min(1, parseFloat(rawVal) || 0));
-            const targetDist = distRange.min + t * (distRange.max - distRange.min);
-
-            const ok = await applyTrackFocusConstraints(track, [
-                { focusMode: 'manual', focusDistance: targetDist },
-                { focusDistance: targetDist }
-            ]);
-
-            if (ok) {
-                if (afLabel) afLabel.textContent = 'AF Manual';
-                if (afDot) afDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
-            }
-        }
-
-        async function startLiveCamera() {
-            const uploadBox = document.getElementById('upload-options-container');
-            const cameraBox = document.getElementById('live-camera-container');
-            const previewBox = document.getElementById('image-preview-container');
-            const resultsBox = document.getElementById('plant-results');
-            const videoEl = document.getElementById('camera-stream-video');
-            const noticeEl = document.getElementById('camera-status-notice');
-            const afLabel = document.getElementById('camera-af-label');
-            const afDot = document.getElementById('camera-af-dot');
-            const afHint = document.getElementById('camera-af-hint');
-            const sliderWrap = document.getElementById('camera-focus-slider-wrap');
-            const reticle = document.getElementById('camera-focus-reticle');
-
-            if (noticeEl) noticeEl.classList.add('hidden');
-            if (reticle) reticle.classList.add('hidden');
-            if (previewBox) {
-                previewBox.classList.add('hidden');
-                previewBox.classList.remove('flex');
-            }
-            if (resultsBox) resultsBox.classList.add('hidden');
-            if (sliderWrap) {
-                sliderWrap.classList.add('hidden');
-                sliderWrap.classList.remove('flex');
-            }
-            cameraHardwareCaps = { focusModes: [], supportsPoi: false, focusDistance: null };
-
-            if (activeCameraStream) {
-                activeCameraStream.getTracks().forEach(track => track.stop());
-                activeCameraStream = null;
-            }
-
-            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                const fallbackInput = document.getElementById('plant-camera-fallback');
-                if (fallbackInput) fallbackInput.click();
-                return;
-            }
-
-            try {
-                let stream = null;
-                const constraintAttempts = [
-                    {
-                        audio: false,
-                        video: {
-                            facingMode: { ideal: currentCameraFacing },
-                            width: { ideal: 1920 },
-                            height: { ideal: 1080 },
-                            advanced: [{ focusMode: 'continuous' }]
-                        }
-                    },
-                    {
-                        audio: false,
-                        video: {
-                            facingMode: { ideal: currentCameraFacing },
-                            width: { ideal: 1280 },
-                            height: { ideal: 960 }
-                        }
-                    },
-                    {
-                        audio: false,
-                        video: { facingMode: currentCameraFacing }
-                    },
-                    {
-                        audio: false,
-                        video: true
-                    }
-                ];
-
-                let lastErr = null;
-                for (const constraints of constraintAttempts) {
-                    try {
-                        stream = await navigator.mediaDevices.getUserMedia(constraints);
-                        if (stream) break;
-                    } catch (err) {
-                        lastErr = err;
-                    }
-                }
-
-                if (!stream) {
-                    throw lastErr || new Error('Camera unavailable');
-                }
-
-                activeCameraStream = stream;
-                if (uploadBox) uploadBox.classList.add('hidden');
-                if (cameraBox) {
-                    cameraBox.classList.remove('hidden');
-                    cameraBox.classList.add('flex');
-                }
-
-                if (videoEl) {
-                    videoEl.srcObject = stream;
-                    await videoEl.play().catch(() => {});
-                }
-
-                const videoTrack = stream.getVideoTracks()[0];
-                if (videoTrack && typeof videoTrack.getCapabilities === 'function') {
-                    const caps = videoTrack.getCapabilities() || {};
-                    const modes = Array.isArray(caps.focusMode) ? caps.focusMode : [];
-                    cameraHardwareCaps.focusModes = modes;
-                    cameraHardwareCaps.supportsPoi = Array.isArray(caps.pointsOfInterest) || 'pointsOfInterest' in caps;
-
-                    if (caps.focusDistance && typeof caps.focusDistance.min === 'number' && typeof caps.focusDistance.max === 'number' && caps.focusDistance.max > caps.focusDistance.min) {
-                        cameraHardwareCaps.focusDistance = {
-                            min: caps.focusDistance.min,
-                            max: caps.focusDistance.max
-                        };
-                        if (sliderWrap) {
-                            sliderWrap.classList.remove('hidden');
-                            sliderWrap.classList.add('flex');
-                        }
-                    }
-
-                    if (modes.includes('continuous')) {
-                        await applyTrackFocusConstraints(videoTrack, [{ focusMode: 'continuous' }]);
-                    }
-                }
-
-                const hasHardwareAf = cameraHardwareCaps.focusModes.length > 0;
-                if (hasHardwareAf) {
-                    if (afLabel) afLabel.textContent = 'AF Auto';
-                    if (afDot) afDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
-                    if (afHint) afHint.textContent = 'Tap anywhere on the leaf or flower to refocus';
-                } else {
-                    // iOS Safari & desktop webcams do not expose WebRTC focusMode APIs
-                    if (afLabel) afLabel.textContent = 'Web Cam';
-                    if (afDot) afDot.className = 'w-1.5 h-1.5 rounded-full bg-sky-400';
-                    if (afHint) afHint.textContent = 'For close-up macro autofocus on iPhone, tap Native Cam';
-                }
-
-                setCameraZoom(1);
-            } catch (err) {
-                stopLiveCamera(true);
-                if (noticeEl) {
-                    noticeEl.textContent = 'Live camera blocked or unavailable — opening your phone camera/gallery instead.';
-                    noticeEl.classList.remove('hidden');
-                }
-                const fallbackInput = document.getElementById('plant-camera-fallback');
-                if (fallbackInput) fallbackInput.click();
-            }
-        }
-
-        function stopLiveCamera(keepNotice = false) {
-            if (activeCameraStream) {
-                activeCameraStream.getTracks().forEach(track => track.stop());
-                activeCameraStream = null;
-            }
-            const videoEl = document.getElementById('camera-stream-video');
-            const cameraBox = document.getElementById('live-camera-container');
-            const uploadBox = document.getElementById('upload-options-container');
-            const noticeEl = document.getElementById('camera-status-notice');
-            const sliderWrap = document.getElementById('camera-focus-slider-wrap');
-            const reticle = document.getElementById('camera-focus-reticle');
-
-            if (videoEl) videoEl.srcObject = null;
-            if (cameraBox) {
-                cameraBox.classList.add('hidden');
-                cameraBox.classList.remove('flex');
-            }
-            if (sliderWrap) {
-                sliderWrap.classList.add('hidden');
-                sliderWrap.classList.remove('flex');
-            }
-            if (uploadBox) uploadBox.classList.remove('hidden');
-            if (reticle) reticle.classList.add('hidden');
-            if (!keepNotice && noticeEl) noticeEl.classList.add('hidden');
-        }
-
-        function flipLiveCamera() {
-            currentCameraFacing = currentCameraFacing === 'environment' ? 'user' : 'environment';
-            startLiveCamera();
-        }
-
-        async function setCameraZoom(zoomLevel) {
-            currentCameraZoom = zoomLevel;
-            const videoEl = document.getElementById('camera-stream-video');
-
-            document.querySelectorAll('.camera-zoom-btn').forEach(btn => {
-                const val = Number(btn.getAttribute('data-zoom'));
-                if (val === zoomLevel) {
-                    btn.className = 'camera-zoom-btn px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-gray-900 transition-colors';
-                } else {
-                    btn.className = 'camera-zoom-btn px-2 py-0.5 rounded-full text-[10px] font-bold text-white/85 hover:text-white transition-colors';
-                }
-            });
-
-            let usedHardwareZoom = false;
-            const track = activeCameraStream?.getVideoTracks()?.[0];
-            if (track && typeof track.getCapabilities === 'function') {
-                const caps = track.getCapabilities() || {};
-                if (caps.zoom && typeof caps.zoom.min === 'number' && typeof caps.zoom.max === 'number') {
-                    const targetZoom = Math.min(caps.zoom.max, Math.max(caps.zoom.min, zoomLevel));
-                    try {
-                        await track.applyConstraints({ advanced: [{ zoom: targetZoom }] });
-                        usedHardwareZoom = true;
-                    } catch (_) {
-                        usedHardwareZoom = false;
-                    }
-                }
-            }
-
-            if (videoEl) {
-                videoEl.style.transform = usedHardwareZoom ? 'scale(1)' : `scale(${zoomLevel})`;
-            }
-        }
-
-        async function handleViewfinderTap(event) {
-            if (event.target.closest('button')) return;
-
-            const box = document.getElementById('camera-viewfinder-box');
-            const reticle = document.getElementById('camera-focus-reticle');
-            const afLabel = document.getElementById('camera-af-label');
-            const afDot = document.getElementById('camera-af-dot');
-            if (!box || !reticle) return;
-
-            const rect = box.getBoundingClientRect();
-            const relX = Math.max(0.05, Math.min(0.95, (event.clientX - rect.left) / rect.width));
-            const relY = Math.max(0.05, Math.min(0.95, (event.clientY - rect.top) / rect.height));
-
-            reticle.style.left = `${relX * 100}%`;
-            reticle.style.top = `${relY * 100}%`;
-            reticle.classList.remove('hidden', 'focus-reticle-animate');
-            void reticle.offsetWidth;
-            reticle.classList.add('focus-reticle-animate');
-
-            const track = activeCameraStream?.getVideoTracks()?.[0];
-            const modes = cameraHardwareCaps.focusModes;
-
-            if (!track || modes.length === 0) {
-                // Browser (e.g., iOS Safari) blocks WebRTC focus constraints; re-apply track video constraints to nudge lens
-                if (track && typeof track.applyConstraints === 'function') {
-                    await track.applyConstraints({ facingMode: { ideal: currentCameraFacing } }).catch(() => {});
-                }
-                if (afLabel) afLabel.textContent = 'Use Native Cam';
-                if (afDot) afDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400';
-                setTimeout(() => {
-                    reticle.classList.add('hidden');
-                    if (afLabel) afLabel.textContent = 'Web Cam';
-                    if (afDot) afDot.className = 'w-1.5 h-1.5 rounded-full bg-sky-400';
-                }, 1400);
-                return;
-            }
-
-            if (afLabel) afLabel.textContent = 'Focusing...';
-            if (afDot) afDot.className = 'w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping';
-
-            const poi = [{ x: relX, y: relY }];
-
-            if (modes.includes('single-shot')) {
-                await applyTrackFocusConstraints(track, [
-                    { focusMode: 'single-shot', pointsOfInterest: poi },
-                    { focusMode: 'single-shot' }
-                ]);
-                // Give the physical lens voice-coil motor 450ms to sweep & lock
-                await new Promise(r => setTimeout(r, 450));
-            } else if (modes.includes('manual') && modes.includes('continuous')) {
-                // Force a full lens focus sweep by briefly toggling manual -> continuous
-                const distRange = cameraHardwareCaps.focusDistance;
-                const midDist = distRange ? (distRange.min + (distRange.max - distRange.min) * 0.25) : undefined;
-                await applyTrackFocusConstraints(track, [
-                    midDist !== undefined ? { focusMode: 'manual', focusDistance: midDist } : { focusMode: 'manual' },
-                    { focusMode: 'manual' }
-                ]);
-                await new Promise(r => setTimeout(r, 220));
-                await applyTrackFocusConstraints(track, [
-                    { focusMode: 'continuous', pointsOfInterest: poi },
-                    { focusMode: 'continuous' }
-                ]);
-                await new Promise(r => setTimeout(r, 350));
-            } else if (modes.includes('continuous')) {
-                await applyTrackFocusConstraints(track, [
-                    { focusMode: 'continuous', pointsOfInterest: poi },
-                    { focusMode: 'continuous' }
-                ]);
-                await new Promise(r => setTimeout(r, 350));
-            }
-
-            if (afLabel) afLabel.textContent = 'AF Locked';
-            if (afDot) afDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
-
-            setTimeout(() => {
-                reticle.classList.add('hidden');
-                if (modes.includes('continuous')) {
-                    applyTrackFocusConstraints(track, [{ focusMode: 'continuous' }]);
-                }
-                if (afLabel) afLabel.textContent = 'AF Auto';
-            }, 2200);
-        }
-
-        // --- Exact Traced Queen's Wood Woodland Footpath Network (39 Connected Strokes) ---
+        // Exact Queen's Wood woodland footpath network (39 connected strokes)
         const RAW_WOODLAND_TRAILS = [
             [[51.580083,-0.143348],[51.580117,-0.143316],[51.58015,-0.143262],[51.58017,-0.143209],[51.580217,-0.143123],[51.58025,-0.14308],[51.580263,-0.143015],[51.58029,-0.142951],[51.58031,-0.142887],[51.580323,-0.142801],[51.580337,-0.142747],[51.580357,-0.142683],[51.580383,-0.142608],[51.58039,-0.142543],[51.580417,-0.14249],[51.580443,-0.142436],[51.58047,-0.142393],[51.580483,-0.142329],[51.58051,-0.142254],[51.580523,-0.142179],[51.580537,-0.142125],[51.580557,-0.142071],[51.580583,-0.142007],[51.580603,-0.141932],[51.580617,-0.141878],[51.58063,-0.141814],[51.58065,-0.14176],[51.580683,-0.141696],[51.58071,-0.141642],[51.58073,-0.141546],[51.580743,-0.141492]],
             [[51.580557,-0.142071],[51.580593,-0.142071],[51.580633,-0.142146],[51.58066,-0.142189],[51.580673,-0.142243],[51.580683,-0.142307],[51.580697,-0.142361],[51.580707,-0.142431],[51.58071,-0.142495],[51.580713,-0.142554],[51.58072,-0.142618],[51.58072,-0.142677],[51.58072,-0.142742],[51.58072,-0.142801],[51.580713,-0.14286],[51.580707,-0.14293],[51.580707,-0.142999],[51.5807,-0.143058]],
@@ -1336,7 +983,6 @@
         const FALLBACK_TRAILS = RAW_WOODLAND_TRAILS;
         let woodGraph = null;
 
-        // --- Geometry & Graph Routing Helpers ---
         function getDistanceMeters(lat1, lon1, lat2, lon2) {
             const R = 6371000;
             const dLat = (lat2 - lat1) * Math.PI / 180;
@@ -1346,40 +992,6 @@
                 Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
                 Math.sin(dLon / 2) * Math.sin(dLon / 2);
             return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-        }
-
-        function getBearingDegrees(lat1, lon1, lat2, lon2) {
-            const phi1 = lat1 * Math.PI / 180;
-            const phi2 = lat2 * Math.PI / 180;
-            const dLon = (lon2 - lon1) * Math.PI / 180;
-            const y = Math.sin(dLon) * Math.cos(phi2);
-            const x = Math.cos(phi1) * Math.sin(phi2) - Math.sin(phi1) * Math.cos(phi2) * Math.cos(dLon);
-            const brng = Math.atan2(y, x) * 180 / Math.PI;
-            return (brng + 360) % 360;
-        }
-
-        function bearingToCardinal(deg) {
-            const dirs = ['North', 'Northeast', 'East', 'Southeast', 'South', 'Southwest', 'West', 'Northwest'];
-            return dirs[Math.round(deg / 45) % 8];
-        }
-
-        function getTurnArrowSvg(turnType, sizeClass = 'w-8 h-8') {
-            switch (turnType) {
-                case 'arrive':
-                    return `<svg viewBox="0 0 24 24" class="${sizeClass}" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg>`;
-                case 'left':
-                    return `<svg viewBox="0 0 24 24" class="${sizeClass}" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 19v-7a3 3 0 0 0-3-3H6"/><path d="M10 5L6 9l4 4"/></svg>`;
-                case 'slight-left':
-                    return `<svg viewBox="0 0 24 24" class="${sizeClass}" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 19v-5.5L8 7.5"/><path d="M8 13V7.5h5.5"/></svg>`;
-                case 'right':
-                    return `<svg viewBox="0 0 24 24" class="${sizeClass}" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 19v-7a3 3 0 0 1 3-3h7"/><path d="M14 5l4 4-4 4"/></svg>`;
-                case 'slight-right':
-                    return `<svg viewBox="0 0 24 24" class="${sizeClass}" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 19v-5.5l6-6"/><path d="M16 13V7.5h-5.5"/></svg>`;
-                case 'uturn':
-                    return `<svg viewBox="0 0 24 24" class="${sizeClass}" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 19V9a4 4 0 0 0-8 0v8"/><path d="M5 14l3 3 3-3"/></svg>`;
-                default:
-                    return `<svg viewBox="0 0 24 24" class="${sizeClass}" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/></svg>`;
-            }
         }
 
         function connectNearbyNodes(nodes, adj, maxDistMeters) {
@@ -1488,15 +1100,18 @@
             if (!showTrailsEnabled || !polylines || !directionsMap) return;
 
             trailOverlayLayer = L.layerGroup();
+
             polylines.forEach(coords => {
                 L.polyline(coords, {
                     color: '#16a34a',
                     weight: 5,
                     opacity: 0.9,
                     lineCap: 'round',
-                    lineJoin: 'round'
+                    lineJoin: 'round',
+                    dashArray: ''
                 }).addTo(trailOverlayLayer);
             });
+
             trailOverlayLayer.addTo(directionsMap);
         }
 
@@ -1562,56 +1177,45 @@
                 });
             }
 
-            const pathCoords = [];
+            const rawCoords = [];
             let curr = endId;
             if (prev[curr] !== null || curr === startId) {
                 while (curr !== null) {
-                    pathCoords.unshift([graph.nodes[curr].lat, graph.nodes[curr].lon]);
+                    rawCoords.unshift([graph.nodes[curr].lat, graph.nodes[curr].lon]);
                     curr = prev[curr];
                 }
             }
 
-            if (pathCoords.length < 2) {
+            if (rawCoords.length < 2) {
                 const backupDist = getDistanceMeters(startCoords[0], startCoords[1], endCoords[0], endCoords[1]);
                 return { coords: [startCoords, endCoords], distanceMeters: backupDist };
             }
 
-            if (getDistanceMeters(startCoords[0], startCoords[1], pathCoords[0][0], pathCoords[0][1]) > 1.5) {
-                pathCoords.unshift(startCoords);
+            rawCoords.unshift(startCoords);
+            rawCoords.push(endCoords);
+
+            // Deduplicate zero-length vertices for accurate bearings & turn angles
+            const pathCoords = [rawCoords[0]];
+            for (let i = 1; i < rawCoords.length; i++) {
+                const prevPt = pathCoords[pathCoords.length - 1];
+                if (getDistanceMeters(prevPt[0], prevPt[1], rawCoords[i][0], rawCoords[i][1]) >= 1.5) {
+                    pathCoords.push(rawCoords[i]);
+                }
             }
-            const lastPt = pathCoords[pathCoords.length - 1];
-            if (getDistanceMeters(endCoords[0], endCoords[1], lastPt[0], lastPt[1]) > 1.5) {
+            if (pathCoords.length < 2) {
                 pathCoords.push(endCoords);
             }
 
-            // Deduplicate consecutive points closer than 1.5m to prevent zero-length bearing errors
-            const cleanCoords = [pathCoords[0]];
-            for (let i = 1; i < pathCoords.length; i++) {
-                const prev = cleanCoords[cleanCoords.length - 1];
-                if (getDistanceMeters(prev[0], prev[1], pathCoords[i][0], pathCoords[i][1]) >= 1.5) {
-                    cleanCoords.push(pathCoords[i]);
-                }
-            }
-            if (cleanCoords.length < 2) {
-                cleanCoords.push(endCoords);
-            }
-
             let totalDist = 0;
-            for (let i = 0; i < cleanCoords.length - 1; i++) {
-                totalDist += getDistanceMeters(cleanCoords[i][0], cleanCoords[i][1], cleanCoords[i + 1][0], cleanCoords[i + 1][1]);
+            for (let i = 0; i < pathCoords.length - 1; i++) {
+                totalDist += getDistanceMeters(pathCoords[i][0], pathCoords[i][1], pathCoords[i + 1][0], pathCoords[i + 1][1]);
             }
 
-            return { coords: cleanCoords, distanceMeters: totalDist };
+            return { coords: pathCoords, distanceMeters: totalDist };
         }
 
         // --- Navigation & Tab Switching ---
         function switchTab(tabName) {
-            currentTab = tabName;
-
-            if (tabName !== 'identify' && activeCameraStream) {
-                stopLiveCamera();
-            }
-
             document.querySelectorAll('.tab-content').forEach(section => {
                 section.classList.add('hidden');
                 section.classList.remove('flex');
@@ -1642,8 +1246,7 @@
             if (tabName === 'directions') {
                 initDirectionsMap();
                 if (directionsMap) {
-                    setTimeout(() => directionsMap.invalidateSize(true), 60);
-                    setTimeout(() => directionsMap.invalidateSize(true), 240);
+                    setTimeout(() => directionsMap.invalidateSize(true), 100);
                 }
             }
         }
@@ -1655,7 +1258,6 @@
         }
 
         function recenterOnUser() {
-            initDirectionsMap();
             if (!directionsMap) return;
             directionsMap.setView(currentUserLocation, 17, { animate: true });
             if (userLocationMarker) {
@@ -1816,7 +1418,7 @@
             );
             if (entry && directionsMap) {
                 setTimeout(() => {
-                    directionsMap.invalidateSize(true);
+                    directionsMap.invalidateSize();
                     directionsMap.setView(entry.location.coords, 17, { animate: true });
                     entry.marker.openPopup();
                 }, 120);
@@ -1831,11 +1433,10 @@
 
         function openLiveSightingOnMap(idx) {
             const obs = liveCommunityObservations[idx];
-            if (!obs) return;
+            if (!obs || !directionsMap) return;
             switchTab('directions');
-            if (!directionsMap) return;
             setTimeout(() => {
-                directionsMap.invalidateSize(true);
+                directionsMap.invalidateSize();
                 directionsMap.setView(obs.coords, 17, { animate: true });
                 L.popup()
                     .setLatLng(obs.coords)
@@ -1844,7 +1445,7 @@
             }, 120);
         }
 
-        // --- Route Planner & Google Maps-Style Turn-by-Turn Navigation ---
+        // --- Route Planner & Google Maps-Style Turn-by-Turn Trail Guidance ---
         let selectedTravelMode = 'walk';
 
         function resolveWoodlandPlace(label) {
@@ -1867,13 +1468,8 @@
             return { name: 'Frog Pool', coords: [51.58179, -0.14290] };
         }
 
-        function openRoutePlanner(destinationName = "Queen's Wood Cafe") {
-            if (currentTab !== 'directions') {
-                switchTab('directions');
-            } else {
-                initDirectionsMap();
-            }
-
+        function openRoutePlanner(destinationName) {
+            switchTab('directions');
             const planner = document.getElementById('page-route-planner');
             const startInput = document.getElementById('route-start');
             const endInput = document.getElementById('route-end');
@@ -1884,6 +1480,7 @@
             if (endInput && destinationName) {
                 endInput.value = destinationName;
             }
+            closePlannerDropdowns();
             if (planner) {
                 planner.classList.remove('hidden');
                 planner.classList.add('flex');
@@ -1898,66 +1495,64 @@
                 planner.classList.add('hidden');
                 planner.classList.remove('flex');
             }
-            if (directionsMap) {
-                setTimeout(() => directionsMap.invalidateSize(true), 80);
-            }
+        }
+
+        function openPlannerDropdown(field) {
+            closePlannerDropdowns();
+            renderPlannerDropdown(field);
+            const drop = document.getElementById(`route-${field}-dropdown`);
+            if (drop) drop.classList.remove('hidden');
         }
 
         function closePlannerDropdowns() {
-            const startDrop = document.getElementById('route-start-dropdown');
-            const endDrop = document.getElementById('route-end-dropdown');
-            if (startDrop) startDrop.classList.add('hidden');
-            if (endDrop) endDrop.classList.add('hidden');
+            ['start', 'end'].forEach(f => {
+                const d = document.getElementById(`route-${f}-dropdown`);
+                if (d) d.classList.add('hidden');
+            });
         }
 
-        function openPlannerDropdown(which) {
-            const otherDrop = document.getElementById(which === 'start' ? 'route-end-dropdown' : 'route-start-dropdown');
-            if (otherDrop) otherDrop.classList.add('hidden');
-            renderPlannerDropdown(which, '');
-        }
-
-        function handlePlannerInput(which) {
-            const input = document.getElementById(which === 'start' ? 'route-start' : 'route-end');
-            renderPlannerDropdown(which, input ? input.value : '');
+        function handlePlannerInput(field) {
+            renderPlannerDropdown(field);
+            const drop = document.getElementById(`route-${field}-dropdown`);
+            if (drop) drop.classList.remove('hidden');
             updateRouteEstimate();
         }
 
-        function renderPlannerDropdown(which, queryText) {
-            const dropdown = document.getElementById(which === 'start' ? 'route-start-dropdown' : 'route-end-dropdown');
-            if (!dropdown) return;
+        function renderPlannerDropdown(field) {
+            const input = document.getElementById(`route-${field}`);
+            const drop = document.getElementById(`route-${field}-dropdown`);
+            if (!drop) return;
 
+            const query = (input?.value || '').trim().toLowerCase();
             const allOptions = [
-                { name: 'Your Location', type: isUsingLiveGps ? 'Live GPS position' : 'Queenswood Road Entrance', icon: 'ph-navigation-arrow', color: 'bg-blue-600' },
+                { name: 'Your Location', type: 'Current GPS position', icon: 'ph-navigation-arrow', color: 'bg-blue-600' },
                 ...QUEEN_WOOD_LOCATIONS
             ];
 
-            const q = (queryText || '').trim().toLowerCase();
-            const isDefaultText = q === 'your location';
-            const filtered = (!q || isDefaultText)
-                ? allOptions
-                : allOptions.filter(opt => opt.name.toLowerCase().includes(q) || opt.type.toLowerCase().includes(q));
+            const matches = query && query !== 'your location'
+                ? allOptions.filter(opt => opt.name.toLowerCase().includes(query) || opt.type.toLowerCase().includes(query))
+                : allOptions;
 
-            if (filtered.length === 0) {
-                dropdown.classList.add('hidden');
+            if (matches.length === 0) {
+                drop.innerHTML = `<div class="px-3.5 py-2.5 text-xs text-gray-500">No matching places</div>`;
                 return;
             }
 
-            dropdown.innerHTML = filtered.map(opt => `
-                <button type="button" onclick="selectPlannerOption('${which}', this.dataset.place)" data-place="${escapeHtml(opt.name)}" class="w-full px-3.5 py-2.5 flex items-center gap-2.5 hover:bg-blue-50 text-left transition-colors">
-                    <span class="h-7 w-7 rounded-full ${opt.color} text-white flex items-center justify-center shrink-0">
+            drop.innerHTML = matches.map(opt => `
+                <button type="button" onclick="selectPlannerPlace('${field}', this.dataset.place)" data-place="${escapeHtml(opt.name)}" class="w-full px-3.5 py-2.5 flex items-center gap-2.5 hover:bg-blue-50 text-left transition-colors">
+                    <div class="h-7 w-7 rounded-full ${opt.color} text-white flex items-center justify-center shrink-0">
                         <i class="ph-fill ${opt.icon} text-xs"></i>
-                    </span>
-                    <span class="min-w-0 flex-1">
-                        <span class="text-xs font-bold text-gray-800 block truncate">${escapeHtml(opt.name)}</span>
-                        <span class="text-[10px] text-gray-500 block truncate">${escapeHtml(opt.type)}</span>
-                    </span>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <p class="text-xs font-bold text-gray-800 truncate">${escapeHtml(opt.name)}</p>
+                        <p class="text-[10px] text-gray-500 truncate">${escapeHtml(opt.type)}</p>
+                    </div>
                 </button>
             `).join('');
-            dropdown.classList.remove('hidden');
         }
 
-        function selectPlannerOption(which, placeName) {
-            const input = document.getElementById(which === 'start' ? 'route-start' : 'route-end');
+        function selectPlannerPlace(field, placeName) {
+            const input = document.getElementById(`route-${field}`);
             if (input) input.value = placeName;
             closePlannerDropdowns();
             updateRouteEstimate();
@@ -1967,7 +1562,6 @@
             const startInput = document.getElementById('route-start');
             if (startInput) {
                 startInput.value = name;
-                closePlannerDropdowns();
                 updateRouteEstimate();
             }
         }
@@ -2029,128 +1623,148 @@
             if (distLabel) distLabel.textContent = `${distText} • Woodland footpath route`;
         }
 
-        function updateTurnByTurnTopBar(coords, userCoords, destinationName) {
-            const topbar = document.getElementById('nav-directions-topbar');
+        function computeBearingDegrees(lat1, lon1, lat2, lon2) {
+            const toRad = d => d * Math.PI / 180;
+            const toDeg = r => r * 180 / Math.PI;
+            const phi1 = toRad(lat1);
+            const phi2 = toRad(lat2);
+            const dLambda = toRad(lon2 - lon1);
+            const y = Math.sin(dLambda) * Math.cos(phi2);
+            const x = Math.cos(phi1) * Math.sin(phi2) - Math.sin(phi1) * Math.cos(phi2) * Math.cos(dLambda);
+            return (toDeg(Math.atan2(y, x)) + 360) % 360;
+        }
+
+        function getCardinalDirection(deg) {
+            const dirs = ['North', 'Northeast', 'East', 'Southeast', 'South', 'Southwest', 'West', 'Northwest'];
+            return dirs[Math.round(deg / 45) % 8];
+        }
+
+        function getTurnArrowSvg(turnType, sizeClass = 'w-8 h-8') {
+            switch (turnType) {
+                case 'left':
+                    return `<svg viewBox="0 0 24 24" class="${sizeClass}" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 20v-7a3 3 0 0 0-3-3H6"/><path d="M10 6l-4 4 4 4"/></svg>`;
+                case 'slight-left':
+                    return `<svg viewBox="0 0 24 24" class="${sizeClass}" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 20v-6.5a3 3 0 0 0-.88-2.12L9 5.26"/><path d="M9 11V5h6"/></svg>`;
+                case 'right':
+                    return `<svg viewBox="0 0 24 24" class="${sizeClass}" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M6 20v-7a3 3 0 0 1 3-3h9"/><path d="M14 6l4 4-4 4"/></svg>`;
+                case 'slight-right':
+                    return `<svg viewBox="0 0 24 24" class="${sizeClass}" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 20v-6.5a3 3 0 0 1 .88-2.12L15 5.26"/><path d="M15 11V5H9"/></svg>`;
+                case 'arrive':
+                    return `<svg viewBox="0 0 24 24" class="${sizeClass}" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg>`;
+                default:
+                    return `<svg viewBox="0 0 24 24" class="${sizeClass}" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/></svg>`;
+            }
+        }
+
+        function formatNavMeters(meters) {
+            if (meters >= 1000) return `${(meters / 1000).toFixed(1)} km`;
+            const rounded = Math.max(5, Math.round(meters / 5) * 5);
+            return `${rounded} m`;
+        }
+
+        function updateTurnByTurnNavigation(userCoords) {
+            if (!activeRouteCoords || activeRouteCoords.length < 2) return;
+
+            const topBar = document.getElementById('nav-directions-topbar');
             const arrowBox = document.getElementById('nav-turn-arrow-box');
             const distEl = document.getElementById('nav-turn-distance');
             const headingEl = document.getElementById('nav-travel-heading');
             const instrEl = document.getElementById('nav-turn-instruction');
             const thenPill = document.getElementById('nav-then-pill');
             const thenArrow = document.getElementById('nav-then-arrow');
-            const searchWrapper = document.getElementById('map-search-wrapper');
-            const creditsWrapper = document.getElementById('map-credits-wrapper');
+            if (!topBar) return;
 
-            if (!topbar || !coords || coords.length < 2) return;
-
-            // Find closest segment along the route to user's current position
+            // Find closest vertex along active route
             let closestIdx = 0;
-            let bestDist = Infinity;
-            for (let i = 0; i < coords.length - 1; i++) {
-                const d = getDistanceMeters(userCoords[0], userCoords[1], coords[i][0], coords[i][1]);
-                if (d < bestDist) {
-                    bestDist = d;
+            let closestDist = Infinity;
+            for (let i = 0; i < activeRouteCoords.length; i++) {
+                const d = getDistanceMeters(userCoords[0], userCoords[1], activeRouteCoords[i][0], activeRouteCoords[i][1]);
+                if (d < closestDist) {
+                    closestDist = d;
                     closestIdx = i;
                 }
             }
 
-            // Look ahead along the polyline for the next meaningful bend (> 32 degrees)
-            const currentBearing = getBearingDegrees(
-                coords[closestIdx][0],
-                coords[closestIdx][1],
-                coords[closestIdx + 1][0],
-                coords[closestIdx + 1][1]
-            );
-            const cardinal = bearingToCardinal(currentBearing);
+            const lastIdx = activeRouteCoords.length - 1;
+            const distToDest = getDistanceMeters(userCoords[0], userCoords[1], activeRouteCoords[lastIdx][0], activeRouteCoords[lastIdx][1]);
 
-            let distToTurn = getDistanceMeters(
-                userCoords[0],
-                userCoords[1],
-                coords[closestIdx + 1][0],
-                coords[closestIdx + 1][1]
-            );
-            let turnType = 'straight';
-            let turnText = `Continue ${cardinal.toLowerCase()} on trail`;
-            let nextTurnType = null;
-
-            for (let j = closestIdx + 1; j < coords.length - 1; j++) {
-                const segBearing = getBearingDegrees(
-                    coords[j][0],
-                    coords[j][1],
-                    coords[j + 1][0],
-                    coords[j + 1][1]
-                );
-                let delta = ((segBearing - currentBearing + 540) % 360) - 180;
-                if (Math.abs(delta) >= 34 && distToTurn >= 10) {
-                    if (delta <= -115 || delta >= 115) {
-                        turnType = 'uturn';
-                        turnText = 'Make a sharp bend back on trail';
-                    } else if (delta < -60) {
-                        turnType = 'left';
-                        turnText = 'Turn left onto woodland path';
-                    } else if (delta < -34) {
-                        turnType = 'slight-left';
-                        turnText = 'Keep left along woodland path';
-                    } else if (delta > 60) {
-                        turnType = 'right';
-                        turnText = 'Turn right onto woodland path';
-                    } else {
-                        turnType = 'slight-right';
-                        turnText = 'Keep right along woodland path';
-                    }
-
-                    // Check if there is a subsequent turn after this one
-                    for (let k = j + 1; k < coords.length - 1; k++) {
-                        const afterBearing = getBearingDegrees(
-                            coords[k][0],
-                            coords[k][1],
-                            coords[k + 1][0],
-                            coords[k + 1][1]
-                        );
-                        const nextDelta = ((afterBearing - segBearing + 540) % 360) - 180;
-                        if (Math.abs(nextDelta) >= 38) {
-                            nextTurnType = nextDelta < 0 ? 'left' : 'right';
-                            break;
-                        }
-                    }
-                    break;
-                }
-                distToTurn += getDistanceMeters(
-                    coords[j][0],
-                    coords[j][1],
-                    coords[j + 1][0],
-                    coords[j + 1][1]
-                );
-            }
-
-            if (turnType === 'straight') {
-                turnType = 'arrive';
-                turnText = `Arrive at ${destinationName || 'destination'}`;
-            }
-
-            const formattedDist = distToTurn >= 1000
-                ? `${(distToTurn / 1000).toFixed(2)} km`
-                : `${Math.max(5, Math.round(distToTurn / 5) * 5)} m`;
-
-            if (arrowBox) arrowBox.innerHTML = getTurnArrowSvg(turnType, 'w-8 h-8 text-white');
-            if (distEl) distEl.textContent = formattedDist;
-            if (headingEl) headingEl.textContent = `Head ${cardinal}`;
-            if (instrEl) instrEl.textContent = turnText;
-
-            if (thenPill && thenArrow) {
-                if (nextTurnType) {
-                    thenArrow.innerHTML = getTurnArrowSvg(nextTurnType, 'w-4 h-4 text-white');
-                    thenPill.classList.remove('hidden');
-                    thenPill.classList.add('flex');
-                } else {
+            if (distToDest <= 15 || closestIdx >= lastIdx) {
+                if (arrowBox) arrowBox.innerHTML = getTurnArrowSvg('arrive', 'w-8 h-8');
+                if (distEl) distEl.textContent = `${Math.max(0, Math.round(distToDest))} m`;
+                if (headingEl) headingEl.textContent = 'Arriving';
+                if (instrEl) instrEl.textContent = `Arrive at ${activeRouteDestination}`;
+                if (thenPill) {
                     thenPill.classList.add('hidden');
                     thenPill.classList.remove('flex');
                 }
+                return;
             }
 
-            if (searchWrapper) searchWrapper.classList.add('hidden');
-            if (creditsWrapper) creditsWrapper.classList.add('hidden');
-            topbar.classList.remove('hidden');
-            topbar.classList.add('flex');
+            // Detect significant bends/turns ahead along the remaining path
+            const turns = [];
+            let accumDist = 0;
+            for (let i = closestIdx; i < lastIdx - 1; i++) {
+                const p0 = activeRouteCoords[i];
+                const p1 = activeRouteCoords[i + 1];
+                const p2 = activeRouteCoords[i + 2];
+                accumDist += getDistanceMeters(p0[0], p0[1], p1[0], p1[1]);
+
+                const b1 = computeBearingDegrees(p0[0], p0[1], p1[0], p1[1]);
+                const b2 = computeBearingDegrees(p1[0], p1[1], p2[0], p2[1]);
+                let delta = ((b2 - b1 + 540) % 360) - 180;
+
+                if (Math.abs(delta) >= 34 && accumDist >= 12) {
+                    let turnType = 'straight';
+                    let label = 'Continue straight on trail';
+                    if (delta <= -65) {
+                        turnType = 'left';
+                        label = 'Turn left onto woodland path';
+                    } else if (delta < -34) {
+                        turnType = 'slight-left';
+                        label = 'Keep left on woodland path';
+                    } else if (delta >= 65) {
+                        turnType = 'right';
+                        label = 'Turn right onto woodland path';
+                    } else if (delta > 34) {
+                        turnType = 'slight-right';
+                        label = 'Keep right on woodland path';
+                    }
+                    turns.push({ distance: accumDist, turnType, label, bearing: b2 });
+                    if (turns.length >= 2) break;
+                }
+            }
+
+            const startPt = activeRouteCoords[closestIdx];
+            const nextPt = activeRouteCoords[Math.min(closestIdx + 1, lastIdx)];
+            const currentBearing = computeBearingDegrees(startPt[0], startPt[1], nextPt[0], nextPt[1]);
+            const cardinal = getCardinalDirection(currentBearing);
+
+            if (turns.length > 0) {
+                const nextTurn = turns[0];
+                if (arrowBox) arrowBox.innerHTML = getTurnArrowSvg(nextTurn.turnType, 'w-8 h-8');
+                if (distEl) distEl.textContent = formatNavMeters(nextTurn.distance);
+                if (headingEl) headingEl.textContent = cardinal;
+                if (instrEl) instrEl.textContent = nextTurn.label;
+
+                if (turns.length > 1 && thenPill && thenArrow) {
+                    thenArrow.innerHTML = getTurnArrowSvg(turns[1].turnType, 'w-4 h-4');
+                    thenPill.classList.remove('hidden');
+                    thenPill.classList.add('flex');
+                } else if (thenPill) {
+                    thenPill.classList.add('hidden');
+                    thenPill.classList.remove('flex');
+                }
+            } else {
+                if (arrowBox) arrowBox.innerHTML = getTurnArrowSvg('straight', 'w-8 h-8');
+                if (distEl) distEl.textContent = formatNavMeters(distToDest);
+                if (headingEl) headingEl.textContent = cardinal;
+                if (instrEl) instrEl.textContent = `Head ${cardinal.toLowerCase()} toward ${activeRouteDestination}`;
+                if (thenPill && thenArrow) {
+                    thenArrow.innerHTML = getTurnArrowSvg('arrive', 'w-4 h-4');
+                    thenPill.classList.remove('hidden');
+                    thenPill.classList.add('flex');
+                }
+            }
         }
 
         function clearActiveRoute() {
@@ -2158,24 +1772,22 @@
                 directionsMap.removeLayer(currentRouteLayer);
                 currentRouteLayer = null;
             }
-            activeNavigationState = null;
+            activeRouteCoords = null;
+            activeRouteDestination = '';
 
             const banner = document.getElementById('active-route-banner');
-            const topbar = document.getElementById('nav-directions-topbar');
+            const topBar = document.getElementById('nav-directions-topbar');
             const searchWrapper = document.getElementById('map-search-wrapper');
             const creditsWrapper = document.getElementById('map-credits-wrapper');
             const recenterBtn = document.getElementById('map-recenter-btn');
 
             if (banner) banner.classList.add('hidden');
-            if (topbar) {
-                topbar.classList.add('hidden');
-                topbar.classList.remove('flex');
+            if (topBar) {
+                topBar.classList.add('hidden');
+                topBar.classList.remove('flex');
             }
             if (searchWrapper) searchWrapper.classList.remove('hidden');
-            if (creditsWrapper) {
-                creditsWrapper.classList.remove('hidden');
-                creditsWrapper.style.top = '86px';
-            }
+            if (creditsWrapper) creditsWrapper.classList.remove('hidden');
             if (recenterBtn) {
                 recenterBtn.classList.remove('bottom-[168px]');
                 recenterBtn.classList.add('bottom-[92px]');
@@ -2195,11 +1807,8 @@
             closeRoutePlanner();
             switchTab('directions');
 
-            activeNavigationState = {
-                coords: result.coords,
-                startName: startPlace.name,
-                endName: endPlace.name
-            };
+            activeRouteCoords = result.coords;
+            activeRouteDestination = endPlace.name;
 
             if (directionsMap) {
                 currentRouteLayer = L.layerGroup().addTo(directionsMap);
@@ -2245,12 +1854,10 @@
                 }).addTo(currentRouteLayer);
 
                 setTimeout(() => {
-                    directionsMap.invalidateSize(true);
+                    directionsMap.invalidateSize();
                     directionsMap.fitBounds(activeLine.getBounds(), { padding: [75, 115] });
                 }, 120);
             }
-
-            updateTurnByTurnTopBar(result.coords, startPlace.coords, endPlace.name);
 
             const mins = selectedTravelMode === 'bike'
                 ? Math.max(1, Math.round(result.distanceMeters / 200))
@@ -2264,6 +1871,9 @@
             const metaEl = document.getElementById('active-route-meta');
             const iconEl = document.getElementById('active-route-icon');
             const recenterBtn = document.getElementById('map-recenter-btn');
+            const topBar = document.getElementById('nav-directions-topbar');
+            const searchWrapper = document.getElementById('map-search-wrapper');
+            const creditsWrapper = document.getElementById('map-credits-wrapper');
 
             if (titleEl) titleEl.textContent = `${startPlace.name} → ${endPlace.name}`;
             if (metaEl) metaEl.textContent = `${mins} min • ${distText} via woodland trails`;
@@ -2273,48 +1883,21 @@
                     : 'ph-bold ph-person-simple-walk text-xl';
             }
             if (banner) banner.classList.remove('hidden');
+            if (searchWrapper) searchWrapper.classList.add('hidden');
+            if (creditsWrapper) creditsWrapper.classList.add('hidden');
+            if (topBar) {
+                topBar.classList.remove('hidden');
+                topBar.classList.add('flex');
+            }
             if (recenterBtn) {
                 recenterBtn.classList.remove('bottom-[92px]');
                 recenterBtn.classList.add('bottom-[168px]');
             }
+
+            updateTurnByTurnNavigation(startPlace.coords);
         }
 
-        function captureLiveCameraPhoto() {
-            const videoEl = document.getElementById('camera-stream-video');
-            if (!videoEl || !videoEl.videoWidth || !videoEl.videoHeight) return;
-
-            const vw = videoEl.videoWidth;
-            const vh = videoEl.videoHeight;
-            const isCssZoomed = videoEl.style.transform && videoEl.style.transform !== 'scale(1)';
-            const cropFactor = isCssZoomed ? Math.max(1, currentCameraZoom) : 1;
-
-            const sw = Math.round(vw / cropFactor);
-            const sh = Math.round(vh / cropFactor);
-            const sx = Math.round((vw - sw) / 2);
-            const sy = Math.round((vh - sh) / 2);
-
-            const canvas = document.createElement('canvas');
-            canvas.width = sw;
-            canvas.height = sh;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(videoEl, sx, sy, sw, sh, 0, 0, sw, sh);
-
-            selectedPlantDataUrl = canvas.toDataURL('image/jpeg', 0.9);
-            stopLiveCamera();
-
-            const previewImg = document.getElementById('image-preview');
-            const container = document.getElementById('image-preview-container');
-            const results = document.getElementById('plant-results');
-
-            if (previewImg) previewImg.src = selectedPlantDataUrl;
-            if (container) {
-                container.classList.remove('hidden');
-                container.classList.add('flex');
-            }
-            if (results) results.classList.add('hidden');
-        }
-
-        // --- Release Feedback Survey (Formspree AJAX) ---
+        // --- Release Feedback Survey (Formspree AJAX + Local Backup) ---
         let currentFeedbackRating = 0;
         const selectedFeedbackFeatures = new Set();
         let selectedFeedbackAccuracy = '';
@@ -2358,7 +1941,9 @@
             const labelEl = document.getElementById('feedback-rating-label');
             if (labelEl) {
                 labelEl.textContent = labels[rating] || labels[0];
-                labelEl.className = 'text-[11px] font-semibold text-amber-600';
+                labelEl.className = rating > 0
+                    ? 'text-[11px] font-semibold text-amber-600'
+                    : 'text-[11px] font-semibold text-gray-400';
             }
             document.querySelectorAll('.feedback-star-btn').forEach(btn => {
                 const starNum = Number(btn.getAttribute('data-star'));
@@ -2415,46 +2000,32 @@
                 submitBtn.textContent = 'Sending...';
             }
 
-            try {
-                let deliveredRemotely = false;
-                try {
-                    const response = await fetch(FORMSPREE_ENDPOINT, {
-                        method: 'POST',
-                        headers: {
-                            'Accept': 'application/json',
-                            'Content-Type': 'application/json'
-                        },
-                        body: JSON.stringify({
-                            _subject: "Queen's Wood App Feedback",
-                            app: "Queen's Wood",
-                            version: APP_VERSION,
-                            rating: currentFeedbackRating > 0 ? `${currentFeedbackRating}/5` : 'Not rated',
-                            features_used: Array.from(selectedFeedbackFeatures).join(', ') || 'None selected',
-                            trail_accuracy: selectedFeedbackAccuracy || 'Not specified',
-                            comments: comments || '(No written comment)',
-                            submitted_at: new Date().toISOString()
-                        })
-                    });
-                    deliveredRemotely = response.ok;
-                } catch (_) {
-                    deliveredRemotely = false;
-                }
+            const payload = {
+                _subject: "Queen's Wood App Feedback",
+                app: "Queen's Wood",
+                version: APP_VERSION,
+                rating: currentFeedbackRating > 0 ? `${currentFeedbackRating}/5` : 'Not rated',
+                features_used: Array.from(selectedFeedbackFeatures).join(', ') || 'None selected',
+                trail_accuracy: selectedFeedbackAccuracy || 'Not specified',
+                comments: comments || '(No written comment)',
+                submitted_at: new Date().toISOString()
+            };
 
-                // Always store feedback locally as backup if remote endpoint is offline or unconfigured
-                try {
-                    const existing = JSON.parse(safeGetStorage('qw_feedback_log', '[]'));
-                    const list = Array.isArray(existing) ? existing : [];
-                    list.unshift({
-                        version: APP_VERSION,
-                        rating: currentFeedbackRating,
-                        features: Array.from(selectedFeedbackFeatures),
-                        accuracy: selectedFeedbackAccuracy,
-                        comments,
-                        deliveredRemotely,
-                        submittedAt: new Date().toISOString()
-                    });
-                    safeSetStorage('qw_feedback_log', JSON.stringify(list));
-                } catch (_) {}
+            try {
+                const response = await fetch(FORMSPREE_ENDPOINT, {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                const resData = await response.json().catch(() => ({}));
+                if (!response.ok) {
+                    const msg = resData?.errors?.[0]?.message || 'Could not submit survey right now.';
+                    throw new Error(msg);
+                }
 
                 setFeedbackRating(0);
                 selectedFeedbackFeatures.clear();
@@ -2466,13 +2037,6 @@
                 const commentsEl = document.getElementById('feedback-comments');
                 if (commentsEl) commentsEl.value = '';
 
-                const deliveryNote = document.getElementById('feedback-delivery-note');
-                if (deliveryNote) {
-                    deliveryNote.textContent = deliveredRemotely
-                        ? "Your response has been sent and will help improve Queen's Wood navigation and features."
-                        : "Your feedback has been saved! Thank you for helping improve Queen's Wood navigation and features.";
-                }
-
                 const formView = document.getElementById('feedback-form-view');
                 const thanksView = document.getElementById('feedback-thanks-view');
                 if (formView) formView.classList.add('hidden');
@@ -2482,7 +2046,7 @@
                 }
             } catch (err) {
                 if (errEl) {
-                    errEl.textContent = err.message || 'Could not save feedback right now.';
+                    errEl.textContent = err.message || 'Network error while sending feedback. Please check your connection and try again.';
                     errEl.classList.remove('hidden');
                 }
             } finally {
@@ -2505,7 +2069,7 @@
                 iconBg: 'bg-emerald-100 text-emerald-700',
                 spot: 'Wood Vale Entrance',
                 summary: 'Fluted grey trunks coppiced for centuries across the eastern slopes.',
-                details: "Queen's Wood is renowned for its historic coppiced hornbeams. Smooth, muscular-looking grey bark and double-toothed pleated leaves provide dense canopy shelter for woodland birds and Dormice."
+                details: 'Queen\'s Wood is renowned for its historic coppiced hornbeams. Smooth, muscular-looking grey bark and double-toothed pleated leaves provide dense canopy shelter for woodland birds and Dormice.'
             },
             {
                 id: 'oak',
@@ -2517,7 +2081,7 @@
                 iconBg: 'bg-green-100 text-green-700',
                 spot: 'Connaught Gardens Entrance',
                 summary: 'Towering boundary and ridge oaks supporting over 2,000 wildlife species.',
-                details: "Many oaks in Queen's Wood are over 200 years old. Their deeply fissured bark and decaying deadwood sustain rare saproxylic beetles, bats, and fungi."
+                details: 'Many oaks in Queen\'s Wood are over 200 years old. Their deeply fissured bark and decaying deadwood sustain rare saproxylic beetles, bats, and fungi.'
             },
             {
                 id: 'wild-service',
@@ -2720,11 +2284,37 @@
             }).join('');
         }
 
+        let pendingSightingPhotoDataUrl = '';
+
+        function handleSightingPhotoSelect(event) {
+            const file = event.target?.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async function (e) {
+                const thumb = await createThumbnailDataUrl(e.target.result, 320);
+                pendingSightingPhotoDataUrl = thumb || e.target.result;
+                const prevImg = document.getElementById('sighting-photo-preview');
+                const prevWrap = document.getElementById('sighting-photo-preview-wrap');
+                if (prevImg) prevImg.src = pendingSightingPhotoDataUrl;
+                if (prevWrap) prevWrap.classList.remove('hidden');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function clearSightingPhoto() {
+            pendingSightingPhotoDataUrl = '';
+            const camInput = document.getElementById('sighting-camera-input');
+            const galInput = document.getElementById('sighting-gallery-input');
+            const prevWrap = document.getElementById('sighting-photo-preview-wrap');
+            if (camInput) camInput.value = '';
+            if (galInput) galInput.value = '';
+            if (prevWrap) prevWrap.classList.add('hidden');
+        }
+
         function openSightingModal() {
             const modal = document.getElementById('sighting-modal');
             const err = document.getElementById('sighting-form-error');
             if (err) err.classList.add('hidden');
-            clearSightingPhoto();
             if (modal) {
                 modal.classList.remove('hidden');
                 modal.classList.add('flex');
@@ -2737,31 +2327,6 @@
                 modal.classList.add('hidden');
                 modal.classList.remove('flex');
             }
-        }
-
-        function handleSightingPhotoSelect(event) {
-            const file = event.target?.files?.[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = async function (e) {
-                const thumb = await createThumbnailDataUrl(e.target.result, 240);
-                pendingSightingPhotoDataUrl = thumb || e.target.result;
-                const previewImg = document.getElementById('sighting-photo-preview');
-                const wrap = document.getElementById('sighting-photo-preview-wrap');
-                if (previewImg) previewImg.src = pendingSightingPhotoDataUrl;
-                if (wrap) wrap.classList.remove('hidden');
-            };
-            reader.readAsDataURL(file);
-        }
-
-        function clearSightingPhoto() {
-            pendingSightingPhotoDataUrl = '';
-            const camInput = document.getElementById('sighting-camera-input');
-            const galInput = document.getElementById('sighting-gallery-input');
-            const wrap = document.getElementById('sighting-photo-preview-wrap');
-            if (camInput) camInput.value = '';
-            if (galInput) galInput.value = '';
-            if (wrap) wrap.classList.add('hidden');
         }
 
         function submitUserSighting() {
@@ -2992,12 +2557,8 @@
                 }
             }
 
-            if (activeNavigationState) {
-                updateTurnByTurnTopBar(
-                    activeNavigationState.coords,
-                    currentUserLocation,
-                    activeNavigationState.endName
-                );
+            if (activeRouteCoords) {
+                updateTurnByTurnNavigation([lat, lon]);
             }
 
             const planner = document.getElementById('page-route-planner');
@@ -3137,13 +2698,303 @@
             saveCartoApiKey();
         }
 
-        // --- Pl@ntNet Botanical Flora Identifier ---
+        // --- Live Camera Viewfinder with Autofocus, Macro Slider & Pl@ntNet Identifier ---
         let selectedPlantDataUrl = '';
         let lastIdentifiedPlant = null;
+        let liveCameraStream = null;
+        let currentCameraFacingMode = 'environment';
+        let currentCameraZoom = 1;
+        let supportsHardwareZoom = false;
+        let focusResetTimer = null;
+
+        function setAfBadge(text, state = 'auto') {
+            const label = document.getElementById('camera-af-label');
+            const dot = document.getElementById('camera-af-dot');
+            if (label) label.textContent = text;
+            if (dot) {
+                dot.className = state === 'focusing'
+                    ? 'w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping'
+                    : state === 'locked'
+                        ? 'w-1.5 h-1.5 rounded-full bg-amber-400'
+                        : 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+            }
+        }
+
+        async function startLiveCamera() {
+            const noticeEl = document.getElementById('camera-status-notice');
+            if (noticeEl) noticeEl.classList.add('hidden');
+
+            selectedPlantDataUrl = '';
+            lastIdentifiedPlant = null;
+            const previewContainer = document.getElementById('image-preview-container');
+            const results = document.getElementById('plant-results');
+            if (previewContainer) {
+                previewContainer.classList.add('hidden');
+                previewContainer.classList.remove('flex');
+            }
+            if (results) results.classList.add('hidden');
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                openNativeCameraFallback();
+                return;
+            }
+
+            stopLiveCameraStreamOnly();
+
+            const videoEl = document.getElementById('camera-stream-video');
+            const camContainer = document.getElementById('live-camera-container');
+            const uploadBox = document.getElementById('upload-options-container');
+            const sliderWrap = document.getElementById('camera-focus-slider-wrap');
+            const sliderEl = document.getElementById('camera-focus-slider');
+            const hintEl = document.getElementById('camera-af-hint');
+
+            try {
+                let stream;
+                try {
+                    stream = await navigator.mediaDevices.getUserMedia({
+                        video: {
+                            facingMode: { ideal: currentCameraFacingMode },
+                            width: { ideal: 1920 },
+                            height: { ideal: 1080 },
+                            advanced: [{ focusMode: 'continuous' }]
+                        },
+                        audio: false
+                    });
+                } catch (_) {
+                    stream = await navigator.mediaDevices.getUserMedia({
+                        video: { facingMode: currentCameraFacingMode },
+                        audio: false
+                    });
+                }
+
+                liveCameraStream = stream;
+                currentCameraZoom = 1;
+                supportsHardwareZoom = false;
+
+                if (videoEl) {
+                    videoEl.srcObject = stream;
+                    videoEl.style.transform = 'scale(1)';
+                    await videoEl.play().catch(() => {});
+                }
+
+                const track = stream.getVideoTracks()[0];
+                const caps = (track && typeof track.getCapabilities === 'function') ? track.getCapabilities() : {};
+                const focusModes = Array.isArray(caps.focusMode) ? caps.focusMode : [];
+
+                if (track && typeof track.applyConstraints === 'function' && focusModes.includes('continuous')) {
+                    await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+                }
+
+                if (caps.zoom && typeof caps.zoom.min === 'number' && typeof caps.zoom.max === 'number') {
+                    supportsHardwareZoom = true;
+                }
+
+                if (caps.focusDistance && typeof caps.focusDistance.min === 'number' && typeof caps.focusDistance.max === 'number' && sliderWrap && sliderEl) {
+                    sliderEl.min = String(caps.focusDistance.min);
+                    sliderEl.max = String(caps.focusDistance.max);
+                    sliderEl.step = String(caps.focusDistance.step || ((caps.focusDistance.max - caps.focusDistance.min) / 50));
+                    sliderEl.value = String(caps.focusDistance.min + (caps.focusDistance.max - caps.focusDistance.min) * 0.25);
+                    sliderWrap.classList.remove('hidden');
+                    sliderWrap.classList.add('flex');
+                    if (hintEl) hintEl.textContent = 'Tap leaf to focus, or use Macro slider for close-ups';
+                } else {
+                    if (sliderWrap) {
+                        sliderWrap.classList.add('hidden');
+                        sliderWrap.classList.remove('flex');
+                    }
+                    if (hintEl) {
+                        hintEl.textContent = focusModes.length > 0
+                            ? 'Tap anywhere on the leaf or flower to refocus'
+                            : 'Tip: For tiny leaves on iPhone, tap Native Cam for macro focus';
+                    }
+                }
+
+                setAfBadge(focusModes.includes('continuous') ? 'AF Auto' : 'Ready', 'auto');
+                updateZoomButtonStyles(1);
+
+                if (uploadBox) uploadBox.classList.add('hidden');
+                if (camContainer) {
+                    camContainer.classList.remove('hidden');
+                    camContainer.classList.add('flex');
+                }
+            } catch (err) {
+                if (noticeEl) {
+                    noticeEl.textContent = 'Live viewfinder blocked by browser permissions — opening native camera instead.';
+                    noticeEl.classList.remove('hidden');
+                }
+                openNativeCameraFallback();
+            }
+        }
+
+        function stopLiveCameraStreamOnly() {
+            clearTimeout(focusResetTimer);
+            if (liveCameraStream) {
+                liveCameraStream.getTracks().forEach(t => t.stop());
+                liveCameraStream = null;
+            }
+        }
+
+        function stopLiveCamera() {
+            stopLiveCameraStreamOnly();
+            const camContainer = document.getElementById('live-camera-container');
+            const uploadBox = document.getElementById('upload-options-container');
+            if (camContainer) {
+                camContainer.classList.add('hidden');
+                camContainer.classList.remove('flex');
+            }
+            if (uploadBox) uploadBox.classList.remove('hidden');
+        }
+
+        function flipLiveCamera() {
+            currentCameraFacingMode = currentCameraFacingMode === 'environment' ? 'user' : 'environment';
+            startLiveCamera();
+        }
+
+        function openNativeCameraFallback() {
+            stopLiveCamera();
+            const fallbackInput = document.getElementById('plant-camera-fallback');
+            if (fallbackInput) fallbackInput.click();
+        }
+
+        function updateZoomButtonStyles(zoomVal) {
+            document.querySelectorAll('.camera-zoom-btn').forEach(btn => {
+                const z = Number(btn.getAttribute('data-zoom'));
+                if (z === zoomVal) {
+                    btn.className = 'camera-zoom-btn px-2 py-0.5 rounded-full text-[10px] font-bold bg-white text-gray-900 transition-colors';
+                } else {
+                    btn.className = 'camera-zoom-btn px-2 py-0.5 rounded-full text-[10px] font-bold text-white/85 hover:text-white transition-colors';
+                }
+            });
+        }
+
+        async function setCameraZoom(zoomLevel) {
+            currentCameraZoom = zoomLevel;
+            updateZoomButtonStyles(zoomLevel);
+
+            const videoEl = document.getElementById('camera-stream-video');
+            const track = liveCameraStream?.getVideoTracks()?.[0];
+
+            if (track && supportsHardwareZoom && typeof track.getCapabilities === 'function') {
+                const caps = track.getCapabilities();
+                const clamped = Math.max(caps.zoom.min, Math.min(caps.zoom.max, zoomLevel));
+                try {
+                    await track.applyConstraints({ advanced: [{ zoom: clamped }] });
+                    if (videoEl) videoEl.style.transform = 'scale(1)';
+                    return;
+                } catch (_) {}
+            }
+
+            if (videoEl) {
+                videoEl.style.transform = `scale(${zoomLevel})`;
+            }
+        }
+
+        async function handleViewfinderTap(event) {
+            if (event.target.closest('button')) return;
+            const box = document.getElementById('camera-viewfinder-box');
+            const reticle = document.getElementById('camera-focus-reticle');
+            if (!box || !reticle) return;
+
+            const rect = box.getBoundingClientRect();
+            const normX = Math.max(0.05, Math.min(0.95, (event.clientX - rect.left) / rect.width));
+            const normY = Math.max(0.05, Math.min(0.95, (event.clientY - rect.top) / rect.height));
+
+            reticle.style.left = `${normX * 100}%`;
+            reticle.style.top = `${normY * 100}%`;
+            reticle.classList.remove('hidden', 'focus-reticle-animate');
+            void reticle.offsetWidth;
+            reticle.classList.add('focus-reticle-animate');
+
+            setAfBadge('Focusing...', 'focusing');
+            clearTimeout(focusResetTimer);
+
+            const track = liveCameraStream?.getVideoTracks()?.[0];
+            if (track && typeof track.applyConstraints === 'function') {
+                const caps = typeof track.getCapabilities === 'function' ? track.getCapabilities() : {};
+                const focusModes = Array.isArray(caps.focusMode) ? caps.focusMode : [];
+
+                await track.applyConstraints({
+                    advanced: [{ pointsOfInterest: [{ x: normX, y: normY }] }]
+                }).catch(() => {});
+
+                if (focusModes.includes('single-shot')) {
+                    await track.applyConstraints({ advanced: [{ focusMode: 'single-shot' }] }).catch(() => {});
+                } else if (focusModes.includes('manual') && focusModes.includes('continuous')) {
+                    await track.applyConstraints({ advanced: [{ focusMode: 'manual' }] }).catch(() => {});
+                    await new Promise(r => setTimeout(r, 120));
+                    await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+                }
+            }
+
+            focusResetTimer = setTimeout(async () => {
+                setAfBadge('AF Locked', 'locked');
+                setTimeout(() => {
+                    reticle.classList.add('hidden');
+                    setAfBadge('AF Auto', 'auto');
+                }, 1400);
+            }, 450);
+        }
+
+        async function setManualFocusDistance(val) {
+            const dist = parseFloat(val);
+            if (Number.isNaN(dist)) return;
+            const track = liveCameraStream?.getVideoTracks()?.[0];
+            if (track && typeof track.applyConstraints === 'function') {
+                await track.applyConstraints({
+                    advanced: [{ focusMode: 'manual', focusDistance: dist }]
+                }).catch(() => {});
+                setAfBadge('Manual Focus', 'locked');
+            }
+        }
+
+        async function resetContinuousAutofocus() {
+            const track = liveCameraStream?.getVideoTracks()?.[0];
+            if (track && typeof track.applyConstraints === 'function') {
+                await track.applyConstraints({
+                    advanced: [{ focusMode: 'continuous' }]
+                }).catch(() => {});
+            }
+            setAfBadge('AF Auto', 'auto');
+        }
+
+        function captureLiveCameraPhoto() {
+            const videoEl = document.getElementById('camera-stream-video');
+            if (!videoEl || !videoEl.videoWidth || !videoEl.videoHeight) return;
+
+            const vw = videoEl.videoWidth;
+            const vh = videoEl.videoHeight;
+            const cropScale = supportsHardwareZoom ? 1 : currentCameraZoom;
+            const sw = Math.round(vw / cropScale);
+            const sh = Math.round(vh / cropScale);
+            const sx = Math.round((vw - sw) / 2);
+            const sy = Math.round((vh - sh) / 2);
+
+            const canvas = document.createElement('canvas');
+            canvas.width = sw;
+            canvas.height = sh;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(videoEl, sx, sy, sw, sh, 0, 0, sw, sh);
+
+            selectedPlantDataUrl = canvas.toDataURL('image/jpeg', 0.9);
+            stopLiveCamera();
+
+            const previewImg = document.getElementById('image-preview');
+            const container = document.getElementById('image-preview-container');
+            const results = document.getElementById('plant-results');
+
+            if (previewImg) previewImg.src = selectedPlantDataUrl;
+            if (container) {
+                container.classList.remove('hidden');
+                container.classList.add('flex');
+            }
+            if (results) results.classList.add('hidden');
+        }
 
         function handlePlantUpload(event) {
             const file = event.target?.files?.[0];
             if (!file) return;
+
+            stopLiveCamera();
 
             const reader = new FileReader();
             reader.onload = function (e) {
@@ -3163,15 +3014,16 @@
         }
 
         function resetUpload() {
+            stopLiveCamera();
             const input = document.getElementById('plant-upload');
-            const camFallback = document.getElementById('plant-camera-fallback');
+            const fallbackInput = document.getElementById('plant-camera-fallback');
             const container = document.getElementById('image-preview-container');
             const results = document.getElementById('plant-results');
 
             selectedPlantDataUrl = '';
             lastIdentifiedPlant = null;
             if (input) input.value = '';
-            if (camFallback) camFallback.value = '';
+            if (fallbackInput) fallbackInput.value = '';
             if (container) {
                 container.classList.add('hidden');
                 container.classList.remove('flex');
@@ -3183,6 +3035,34 @@
             return new Promise((resolve) => {
                 const img = new Image();
                 img.onload = () => {
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxSide || h > maxSide) {
+                        if (w > h) {
+                            h = Math.round((h * maxSide) / w);
+                            w = maxSide;
+                        } else {
+                            w = Math.round((w * maxSide) / h);
+                            h = maxSide;
+                        }
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    resolve(canvas.toDataURL('image/jpeg', 0.72));
+                };
+                img.onerror = () => resolve('');
+                img.src = dataUrl;
+            });
+        }
+
+        function compressDataUrlToJpegBlob(dataUrl) {
+            return new Promise((resolve, reject) => {
+                const img = new Image();
+                img.onload = () => {
+                    const maxSide = 1024;
                     let w = img.width;
                     let h = img.height;
                     if (w > maxSide || h > maxSide) {
@@ -3231,97 +3111,37 @@
             return data;
         }
 
-        async function identifyPlantWithVisionFallback(dataUrl) {
-            const base64Data = dataUrl.split(',')[1];
-            if (!base64Data) throw new Error('Invalid image data');
-
-            const apiKey = "";
-            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
-            const payload = {
-                contents: [{
-                    role: 'user',
-                    parts: [
-                        { text: "Identify the plant, tree, wildflower, or fungus in this photo (likely in a UK woodland such as Queen's Wood, Highgate, London). Return its common name, scientific name, botanical family, confidence percentage (0-100), and a concise 1-2 sentence woodland identification note." },
-                        { inlineData: { mimeType: 'image/jpeg', data: base64Data } }
-                    ]
-                }],
-                generationConfig: {
-                    responseMimeType: 'application/json',
-                    responseSchema: {
-                        type: 'OBJECT',
-                        properties: {
-                            commonName: { type: 'STRING' },
-                            scientificName: { type: 'STRING' },
-                            family: { type: 'STRING' },
-                            confidencePct: { type: 'NUMBER' },
-                            notes: { type: 'STRING' }
-                        },
-                        required: ['commonName', 'scientificName', 'family', 'confidencePct', 'notes']
-                    }
-                }
-            };
-
-            const res = await fetch(apiUrl, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-            });
-            if (!res.ok) throw new Error('Botanical fallback unavailable');
-            const json = await res.json();
-            const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
-            if (!text) throw new Error('No identification returned');
-            return JSON.parse(text);
-        }
-
         async function identifyPlant() {
             const btn = document.getElementById('identify-btn');
             const results = document.getElementById('plant-results');
             if (!btn || !results || !selectedPlantDataUrl) return;
 
             btn.disabled = true;
-            btn.innerHTML = '<i class="ph-bold ph-spinner animate-spin"></i> Scanning Flora...';
+            btn.innerHTML = '<i class="ph-bold ph-spinner animate-spin"></i> Scanning with Pl@ntNet...';
 
             try {
                 const blob = await compressDataUrlToJpegBlob(selectedPlantDataUrl);
-                let scorePct = 0;
-                let sciName = '';
-                let primaryName = '';
-                let family = '';
-                let altNames = '';
-                let engineLabel = 'Pl@ntNet Flora';
-
+                let data;
                 try {
-                    let data;
-                    try {
-                        data = await queryPlantNetProject('weurope', blob);
-                    } catch (e) {
-                        if (e && (e.status === 401 || e.status === 403)) throw e;
-                        data = await queryPlantNetProject('all', blob);
-                    }
-
-                    const topMatch = data?.results?.[0];
-                    if (!topMatch) {
-                        throw new Error('No matching plant species found. Try a clearer close-up of a leaf or flower.');
-                    }
-
-                    scorePct = Math.round((topMatch.score || 0) * 100);
-                    sciName = topMatch.species?.scientificNameWithoutAuthor || 'Unknown species';
-                    const commonNames = topMatch.species?.commonNames || [];
-                    primaryName = commonNames.length > 0 ? commonNames[0] : sciName;
-                    family = topMatch.species?.family?.scientificNameWithoutAuthor || 'Botanical specimen';
-                    altNames = commonNames.length > 1
-                        ? `Also known as: ${commonNames.slice(1, 4).join(', ')}.`
-                        : `Classified under the ${family} family.`;
-                } catch (plantNetErr) {
-                    // Automatically fall back to Gemini Vision when Pl@ntNet blocks origin/CORS or is unreachable
-                    const fallback = await identifyPlantWithVisionFallback(selectedPlantDataUrl);
-                    scorePct = Math.max(1, Math.min(99, Math.round(fallback.confidencePct || 85)));
-                    sciName = fallback.scientificName || 'Unknown species';
-                    primaryName = fallback.commonName || sciName;
-                    family = fallback.family || 'Botanical specimen';
-                    altNames = fallback.notes || `Classified under the ${family} family.`;
-                    engineLabel = 'Botanical Vision';
+                    data = await queryPlantNetProject('weurope', blob);
+                } catch (e) {
+                    if (e && (e.status === 401 || e.status === 403)) throw e;
+                    data = await queryPlantNetProject('all', blob);
                 }
+
+                const topMatch = data?.results?.[0];
+                if (!topMatch) {
+                    throw new Error('No matching plant species found. Try a clearer close-up of a leaf or flower.');
+                }
+
+                const scorePct = Math.round((topMatch.score || 0) * 100);
+                const sciName = topMatch.species?.scientificNameWithoutAuthor || 'Unknown species';
+                const commonNames = topMatch.species?.commonNames || [];
+                const primaryName = commonNames.length > 0 ? commonNames[0] : sciName;
+                const family = topMatch.species?.family?.scientificNameWithoutAuthor || 'Botanical specimen';
+                const altNames = commonNames.length > 1
+                    ? `Also known as: ${commonNames.slice(1, 4).join(', ')}.`
+                    : `Classified under the ${family} family.`;
 
                 lastIdentifiedPlant = {
                     name: primaryName,
@@ -3333,7 +3153,7 @@
                     <div class="bg-white rounded-3xl p-5 shadow-sm border border-green-100 flex flex-col gap-3">
                         <div class="flex items-center justify-between">
                             <span class="bg-green-100 text-green-800 text-xs font-bold px-3 py-1 rounded-full">${scorePct}% Match</span>
-                            <span class="text-xs text-gray-400 font-medium">${escapeHtml(engineLabel)}</span>
+                            <span class="text-xs text-gray-400 font-medium">Pl@ntNet Flora</span>
                         </div>
                         <div>
                             <h3 class="text-lg font-bold text-gray-800">${escapeHtml(primaryName)}</h3>
@@ -3361,9 +3181,34 @@
                 `;
                 results.classList.remove('hidden');
             } catch (err) {
+                const currentOrigin = window.location.origin;
+                const isOriginError = /origin not allowed|cors|403/i.test(err.message || '');
+                let extraHelp = '';
+
+                if (isOriginError) {
+                    if (currentOrigin && currentOrigin !== 'null') {
+                        extraHelp = `
+                            <div class="mt-2 pt-2 border-t border-red-200/70 flex flex-col gap-1.5">
+                                <span>Add this site URL to <b>Authorized websites</b> in your <a href="https://my.plantnet.org" target="_blank" rel="noopener" class="underline font-semibold">my.plantnet.org</a> API key settings:</span>
+                                <div class="flex items-center gap-1.5 bg-white/80 rounded-xl px-2.5 py-1.5 border border-red-200">
+                                    <code class="text-[11px] font-mono text-gray-800 truncate flex-1">${escapeHtml(currentOrigin)}</code>
+                                    <button type="button" onclick="copyTextFallback('${escapeHtml(currentOrigin)}', this)" class="bg-red-600 text-white px-2.5 py-1 rounded-lg text-[10px] font-bold shrink-0">Copy</button>
+                                </div>
+                            </div>
+                        `;
+                    } else {
+                        extraHelp = `
+                            <div class="mt-2 pt-2 border-t border-red-200/70">
+                                This preview runs inside a sandboxed frame (<code class="font-mono">Origin: null</code>), which Pl@ntNet blocks. Open your hosted GitHub Pages link and make sure its URL is added to <b>Authorized websites</b> at <b>my.plantnet.org</b>.
+                            </div>
+                        `;
+                    }
+                }
+
                 results.innerHTML = `
                     <div class="bg-red-50 rounded-3xl p-4 border border-red-100 text-xs text-red-800 leading-relaxed">
-                        <span class="font-bold">Identification Error:</span> ${escapeHtml(err.message)}
+                        <span class="font-bold">Pl@ntNet Error:</span> ${escapeHtml(err.message)}
+                        ${extraHelp}
                     </div>
                 `;
                 results.classList.remove('hidden');
