@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="description" content="Explore Queen's Wood in Highgate with live trail navigation, flora identification, wildlife sightings, and woodland guides.">
-    <meta name="app-version" content="1.7.1">
+    <meta name="app-version" content="1.7.2">
     <meta name="theme-color" content="#ffffff">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
@@ -95,10 +95,12 @@
         .gap-4 { gap: 1rem; }
         .gap-5 { gap: 1.25rem; }
         .gap-6 { gap: 1.5rem; }
+        .px-4 { padding-left: 1rem; padding-right: 1rem; }
+        .py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
         .p-3\.5 { padding: 0.875rem; }
         .p-4 { padding: 1rem; }
         .p-5 { padding: 1.25rem; }
-        .p-6 { padding: 1.5rem; }
+        .p-6 { padding-top: 1.5rem; padding-bottom: 1.5rem; padding-left: 1.5rem; padding-right: 1.5rem; }
         .pb-24 { padding-bottom: 6rem; }
         .rounded-2xl { border-radius: 1rem; }
         .rounded-3xl { border-radius: 1.5rem; }
@@ -113,6 +115,7 @@
         .bg-sky-600 { background-color: #0284c7; }
         .bg-emerald-50 { background-color: #ecfdf5; }
         .bg-emerald-600 { background-color: #059669; }
+        .bg-amber-500 { background-color: #f59e0b; }
         .bg-amber-50\/90 { background-color: #fffbeb; }
         .bg-amber-600 { background-color: #d97706; }
         .bg-indigo-50\/85 { background-color: #eef2ff; }
@@ -121,6 +124,7 @@
         .bg-teal-600 { background-color: #0d9488; }
         .bg-orange-50 { background-color: #fff7ed; }
         .text-white { color: #ffffff; }
+        .text-amber-950 { color: #451a03; }
         .text-gray-400 { color: #9ca3af; }
         .text-gray-500 { color: #6b7280; }
         .text-gray-800 { color: #1f2937; }
@@ -134,6 +138,41 @@
         .font-bold { font-weight: 700; }
         button { cursor: pointer; border: none; font-family: inherit; }
         svg { max-width: 100%; }
+
+        /* Persistent Global Offline / Online Status Bars */
+        #global-offline-banner {
+            background: linear-gradient(90deg, #f59e0b 0%, #fbbf24 100%);
+            color: #451a03;
+            border-bottom: 1px solid rgba(180, 83, 9, 0.25);
+            padding-top: max(0.5rem, env(safe-area-inset-top));
+            z-index: 2200;
+        }
+        #global-online-banner {
+            background: #059669;
+            color: #ffffff;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+            padding-top: max(0.5rem, env(safe-area-inset-top));
+            z-index: 2200;
+        }
+        #global-app-toast {
+            position: absolute;
+            bottom: 88px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 2600;
+            background: rgba(17, 24, 39, 0.94);
+            color: #ffffff;
+            padding: 0.45rem 0.9rem;
+            border-radius: 9999px;
+            font-size: 11px;
+            font-weight: 600;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.25);
+            white-space: nowrap;
+            max-width: 90%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            pointer-events: none;
+        }
 
         .glass-card { background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(10px); }
         .custom-map-marker { background: transparent; border: none; }
@@ -172,6 +211,32 @@
     <!-- Mobile Device Container -->
     <div id="app-device-shell" class="app-device-shell w-full sm:w-[400px] sm:rounded-[40px] sm:border-[10px] border-gray-900 overflow-hidden relative bg-white shadow-2xl flex flex-col">
         
+        <!-- ================= GLOBAL PERSISTENT OFFLINE / ONLINE STATUS BAR ================= -->
+        <div id="global-offline-banner" role="status" aria-live="polite" class="hidden shrink-0 px-4 py-2 text-xs font-bold items-center justify-between gap-2 shadow-sm">
+            <div class="flex items-center gap-2 min-w-0">
+                <span class="relative flex h-2.5 w-2.5 shrink-0">
+                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-900 opacity-50"></span>
+                    <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-950"></span>
+                </span>
+                <i class="ph-bold ph-wifi-slash text-sm shrink-0"></i>
+                <span id="global-offline-banner-text" class="truncate">You're Offline • Cached map, trails &amp; guide active</span>
+            </div>
+            <button type="button" id="global-offline-map-btn" onclick="switchTab('directions')" class="bg-amber-950 text-amber-50 hover:bg-amber-900 text-[10px] font-bold px-2.5 py-1 rounded-full shrink-0 transition-colors">
+                Offline Map
+            </button>
+        </div>
+
+        <div id="global-online-banner" role="status" aria-live="polite" class="hidden shrink-0 px-4 py-2 text-xs font-bold items-center justify-between gap-2 shadow-sm">
+            <div class="flex items-center gap-2 min-w-0">
+                <i class="ph-fill ph-check-circle text-sm shrink-0"></i>
+                <span class="truncate">Back Online • Live weather &amp; sightings synced</span>
+            </div>
+            <span class="text-[10px] font-semibold bg-emerald-700/80 px-2 py-0.5 rounded-full shrink-0">Connected</span>
+        </div>
+
+        <!-- Global Cross-Tab Toast Notification -->
+        <div id="global-app-toast" class="hidden"></div>
+
         <!-- ================= HOME TAB ================= -->
         <section id="tab-home" class="flex-1 flex flex-col tab-content overflow-y-auto pb-24 bg-gray-50">
             <!-- Top Header -->
@@ -183,7 +248,7 @@
                     </div>
                     <div class="flex items-center gap-1.5">
                         <span id="network-status-pill" onclick="switchTab('directions')" title="Tap to open Offline Trail Map" class="hidden cursor-pointer bg-amber-100 text-amber-900 border border-amber-300/80 px-2.5 py-1.5 rounded-full text-[10px] font-bold items-center gap-1 shadow-sm">
-                            <i class="ph-bold ph-wifi-slash"></i> Offline Mode
+                            <i class="ph-bold ph-wifi-slash"></i> Offline
                         </span>
                         <div id="weather-pill" class="bg-green-100 text-green-700 px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 shadow-sm">
                             <i id="weather-icon" class="ph-fill ph-sun"></i>
@@ -1294,10 +1359,10 @@
             <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex flex-col gap-3">
                 <div class="flex items-center justify-between">
                     <span class="font-bold text-gray-800 text-sm">App Updates</span>
-                    <span id="app-version-badge" class="text-[10px] font-bold bg-gray-100 text-gray-700 px-2.5 py-0.5 rounded-full">v1.7.1</span>
+                    <span id="app-version-badge" class="text-[10px] font-bold bg-gray-100 text-gray-700 px-2.5 py-0.5 rounded-full">v1.7.2</span>
                 </div>
                 <p id="app-update-status" class="text-[11px] text-gray-500 leading-relaxed">
-                    Running Queen's Wood v1.7.1 with instant first paint, live GPS turn-by-turn progression, curated walk checkpoints, Life List badges, Highgate sunset status, and BirdNET+ V3.0 acoustics.
+                    Running Queen's Wood v1.7.2 with global offline status indicators, live GPS turn-by-turn progression, curated walk checkpoints, Life List badges, Highgate sunset status, and BirdNET+ V3.0 acoustics.
                 </p>
                 <div class="flex items-center gap-2">
                     <button type="button" id="check-updates-btn" onclick="checkForAppUpdates(true)" class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-semibold py-2.5 px-3 rounded-full transition-colors flex items-center justify-center gap-1.5">
@@ -1662,7 +1727,7 @@
         }
 
         // --- App Version & Update Detection ---
-        const APP_VERSION = '1.7.1';
+        const APP_VERSION = '1.7.2';
         let latestRemoteVersion = null;
 
         function compareSemver(a, b) {
@@ -1757,6 +1822,8 @@
         let isDownloadingOffline = false;
         let isAppOffline = navigator.onLine === false;
         let offlineCacheHandlePromise = null;
+        let onlineBannerTimeout = null;
+        let connectivityProbeInFlight = false;
 
         function getOfflineCacheHandle() {
             if (!('caches' in window)) return Promise.resolve(null);
@@ -1792,11 +1859,78 @@
             return urls;
         }
 
+        function updateGlobalOfflineBanner(offline, activeTabName = '') {
+            const offlineBar = document.getElementById('global-offline-banner');
+            const onlineBar = document.getElementById('global-online-banner');
+            const mapBtn = document.getElementById('global-offline-map-btn');
+            const textEl = document.getElementById('global-offline-banner-text');
+
+            if (offline) {
+                if (onlineBannerTimeout) clearTimeout(onlineBannerTimeout);
+                if (onlineBar) {
+                    onlineBar.classList.add('hidden');
+                    onlineBar.classList.remove('flex');
+                }
+                if (offlineBar) {
+                    offlineBar.classList.remove('hidden');
+                    offlineBar.classList.add('flex');
+                    hydrateOfflineIcons(offlineBar, true);
+                }
+                const currentTab = activeTabName || currentActiveTabName;
+                if (mapBtn) {
+                    if (currentTab === 'directions') {
+                        mapBtn.classList.add('hidden');
+                    } else {
+                        mapBtn.classList.remove('hidden');
+                    }
+                }
+                if (textEl) {
+                    textEl.textContent = currentTab === 'directions'
+                        ? "You're Offline • Cached trail map & GPS active"
+                        : "You're Offline • Cached map, trails & guide active";
+                }
+            } else {
+                if (offlineBar) {
+                    offlineBar.classList.add('hidden');
+                    offlineBar.classList.remove('flex');
+                }
+            }
+
+            if (map) {
+                setTimeout(() => {
+                    if (map) map.invalidateSize();
+                }, 60);
+            }
+        }
+
+        async function verifyConnectivityAfterNetworkFailure() {
+            if (isAppOffline || connectivityProbeInFlight) return;
+            if (navigator.onLine === false) {
+                activateOfflineWoodlandMode('navigator_offline');
+                return;
+            }
+            connectivityProbeInFlight = true;
+            try {
+                const controller = new AbortController();
+                const timer = setTimeout(() => controller.abort(), 3200);
+                await fetch(`https://api.open-meteo.com/v1/forecast?latitude=51.5819&longitude=-0.1425&current=temperature_2m&_ping=${Date.now()}`, {
+                    signal: controller.signal,
+                    cache: 'no-store'
+                });
+                clearTimeout(timer);
+            } catch (_) {
+                activateOfflineWoodlandMode('connection_lost');
+            } finally {
+                connectivityProbeInFlight = false;
+            }
+        }
+
         function activateOfflineWoodlandMode(reason = 'offline') {
             const wasOffline = isAppOffline;
             isAppOffline = true;
 
             hydrateOfflineIcons(document, true);
+            updateGlobalOfflineBanner(true);
 
             const pill = document.getElementById('network-status-pill');
             if (pill) {
@@ -1808,6 +1942,17 @@
             if (activeBar) {
                 activeBar.classList.remove('hidden');
                 activeBar.classList.add('flex');
+            }
+
+            const identifySub = document.getElementById('identify-header-subtitle');
+            if (identifySub && currentIdentifyMode === 'flora') {
+                identifySub.textContent = 'Offline Mode: Snap a plant to match against the Queen’s Wood Flora Guide.';
+            }
+
+            const cloudBadge = document.getElementById('settings-cloud-badge');
+            if (cloudBadge) {
+                cloudBadge.textContent = 'Offline Mode';
+                cloudBadge.className = 'text-[10px] font-bold bg-amber-100 text-amber-900 px-2.5 py-0.5 rounded-full';
             }
 
             if (map) {
@@ -1836,13 +1981,15 @@
             restoreCachedInaturalistOffline();
 
             if (!wasOffline && reason !== 'init') {
-                showMapToast('Offline Mode — Offline Map & trails loaded');
+                showMapToast("You're offline — switched to Offline Woodland Mode");
             }
         }
 
         function handleOnlineRestored() {
             const wasOffline = isAppOffline;
             isAppOffline = false;
+
+            updateGlobalOfflineBanner(false);
 
             const pill = document.getElementById('network-status-pill');
             if (pill) {
@@ -1853,6 +2000,17 @@
             if (activeBar) {
                 activeBar.classList.add('hidden');
                 activeBar.classList.remove('flex');
+            }
+
+            const identifySub = document.getElementById('identify-header-subtitle');
+            if (identifySub && currentIdentifyMode === 'flora') {
+                identifySub.textContent = 'Snap a plant with Pl@ntNet or listen to birds with BirdNET V3.0.';
+            }
+
+            const cloudBadge = document.getElementById('settings-cloud-badge');
+            if (cloudBadge) {
+                cloudBadge.textContent = 'Local Mode';
+                cloudBadge.className = 'text-[10px] font-bold bg-gray-100 text-gray-600 px-2.5 py-0.5 rounded-full';
             }
 
             refreshOfflineCacheStatusUi();
@@ -1866,6 +2024,18 @@
             }
 
             if (wasOffline) {
+                const onlineBar = document.getElementById('global-online-banner');
+                if (onlineBar) {
+                    onlineBar.classList.remove('hidden');
+                    onlineBar.classList.add('flex');
+                    hydrateOfflineIcons(onlineBar);
+                    if (onlineBannerTimeout) clearTimeout(onlineBannerTimeout);
+                    onlineBannerTimeout = setTimeout(() => {
+                        onlineBar.classList.add('hidden');
+                        onlineBar.classList.remove('flex');
+                        if (map) map.invalidateSize();
+                    }, 3500);
+                }
                 showMapToast('Back online — live weather & feed synced');
             }
         }
@@ -1875,6 +2045,7 @@
                 activateOfflineWoodlandMode('init');
             } else {
                 isAppOffline = false;
+                updateGlobalOfflineBanner(false);
                 const pill = document.getElementById('network-status-pill');
                 if (pill) {
                     pill.classList.add('hidden');
@@ -2398,6 +2569,7 @@
                 checkDuskAndWildlifeAlerts();
             } catch (_) {
                 restoreCachedWeatherOffline();
+                verifyConnectivityAfterNetworkFailure();
             }
         }
 
@@ -2726,6 +2898,8 @@
         ];
 
         // --- App State ---
+        let currentActiveTabName = 'home';
+        let currentIdentifyMode = 'flora';
         let map = null;
         let trailOverlayGroup = null;
         let landmarksLayerGroup = null;
@@ -3084,6 +3258,7 @@
 
         // --- Navigation & Tab Switching ---
         function switchTab(tabName) {
+            currentActiveTabName = tabName;
             const tabs = ['home', 'identify', 'directions', 'settings'];
             tabs.forEach(t => {
                 const sec = document.getElementById(`tab-${t}`);
@@ -3108,6 +3283,10 @@
                 }
             });
 
+            if (isAppOffline) {
+                updateGlobalOfflineBanner(true, tabName);
+            }
+
             if (tabName !== 'identify') {
                 stopLiveCamera();
             }
@@ -3127,6 +3306,7 @@
         }
 
         function setIdentifyMode(mode) {
+            currentIdentifyMode = mode;
             const floraPanel = document.getElementById('identify-flora-panel');
             const birdPanel = document.getElementById('identify-birdnet-panel');
             const floraBtn = document.getElementById('identify-mode-btn-flora');
@@ -3569,6 +3749,7 @@
                     }).join('')}
                 `;
             } catch (_) {
+                verifyConnectivityAfterNetworkFailure();
                 renderOfflineFloraGuideFallback(resultsBox);
             } finally {
                 if (btn) {
@@ -3970,14 +4151,16 @@
 
         let mapToastTimeout = null;
         function showMapToast(msg) {
-            const el = document.getElementById('map-search-toast');
-            if (!el) return;
-            el.textContent = msg;
-            el.classList.remove('hidden');
+            const globalToast = document.getElementById('global-app-toast');
+            const mapToast = document.getElementById('map-search-toast');
+            const target = globalToast || mapToast;
+            if (!target) return;
+            target.textContent = msg;
+            target.classList.remove('hidden');
             if (mapToastTimeout) clearTimeout(mapToastTimeout);
             mapToastTimeout = setTimeout(() => {
-                el.classList.add('hidden');
-            }, 2800);
+                target.classList.add('hidden');
+            }, 3000);
         }
 
         function focusWoodLocation(name) {
@@ -5108,6 +5291,7 @@
                 restoreCachedInaturalistOffline();
                 renderLiveWoodFeed();
                 renderSightingMapMarkers();
+                verifyConnectivityAfterNetworkFailure();
             }
         }
 
@@ -6964,6 +7148,18 @@
 
             window.addEventListener('online', handleOnlineRestored);
             window.addEventListener('offline', () => activateOfflineWoodlandMode('offline_event'));
+            try {
+                const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+                if (conn && typeof conn.addEventListener === 'function') {
+                    conn.addEventListener('change', () => {
+                        if (navigator.onLine === false) {
+                            activateOfflineWoodlandMode('connection_change');
+                        } else if (isAppOffline) {
+                            handleOnlineRestored();
+                        }
+                    });
+                }
+            } catch (_) {}
 
             try {
                 const plantKeyInput = document.getElementById('plantnet-key-input');
