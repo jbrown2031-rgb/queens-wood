@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="description" content="Explore Queen's Wood in Highgate with live trail navigation, flora identification, wildlife sightings, and woodland guides.">
-    <meta name="app-version" content="1.6.8">
+    <meta name="app-version" content="1.7.1">
     <meta name="theme-color" content="#ffffff">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
@@ -15,24 +15,126 @@
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2316a34a'/%3E%3Cpath d='M32 12c-9 8-14 16-14 24a14 14 0 0 0 28 0c0-8-5-16-14-24zm0 14v24' fill='none' stroke='%23ffffff' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
     <title>Queen's Wood</title>
     
-    <!-- Fonts, Icons, and Tailwind -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link id="phosphor-regular-css" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/regular/style.css" onerror="window.__phosphorCssFailed=true;if(typeof hydrateOfflineIcons==='function')hydrateOfflineIcons();">
-    <link id="phosphor-bold-css" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/bold/style.css" onerror="window.__phosphorCssFailed=true;if(typeof hydrateOfflineIcons==='function')hydrateOfflineIcons();">
-    <link id="phosphor-fill-css" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/fill/style.css" onerror="window.__phosphorCssFailed=true;if(typeof hydrateOfflineIcons==='function')hydrateOfflineIcons();">
+    <!-- Non-blocking Fonts, Icons & Map CSS so initial render never stalls on slow connections -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <link id="phosphor-regular-css" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/regular/style.css" media="print" onload="this.media='all'" onerror="window.__phosphorCssFailed=true;if(typeof hydrateOfflineIcons==='function')hydrateOfflineIcons();">
+    <link id="phosphor-bold-css" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/bold/style.css" media="print" onload="this.media='all'" onerror="window.__phosphorCssFailed=true;if(typeof hydrateOfflineIcons==='function')hydrateOfflineIcons();">
+    <link id="phosphor-fill-css" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.2/src/fill/style.css" media="print" onload="this.media='all'" onerror="window.__phosphorCssFailed=true;if(typeof hydrateOfflineIcons==='function')hydrateOfflineIcons();">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'">
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js" onerror="this.onerror=null;this.src='https://unpkg.com/onnxruntime-web@1.20.1/dist/ort.min.js';"></script>
-    
-    <!-- Leaflet Map CSS -->
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     
     <style>
-        html, body { height: 100%; margin: 0; padding: 0; }
-        body { font-family: 'Inter', sans-serif; background-color: #e5e7eb; }
-        .app-device-shell { width: 100%; height: 100%; height: 100dvh; background-color: #ffffff; }
-        @media (min-width: 640px) {
-            .app-device-shell { width: 400px; height: 800px; }
+        *, *::before, *::after { box-sizing: border-box; }
+        html, body {
+            width: 100%;
+            height: 100%;
+            min-height: 100%;
+            margin: 0;
+            padding: 0;
         }
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: #e5e7eb;
+            color: #1f2937;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .app-device-shell {
+            width: 100%;
+            height: 100%;
+            height: 100vh;
+            height: 100dvh;
+            min-height: 480px;
+            background-color: #ffffff;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        @media (min-width: 640px) {
+            .app-device-shell {
+                width: 400px;
+                height: 800px;
+                max-height: 96vh;
+                border-radius: 40px;
+                border: 10px solid #111827;
+            }
+        }
+
+        /* Critical Fallback Layout Utilities (guarantees clean UI even if Tailwind CDN is offline/blocked) */
+        .hidden { display: none !important; }
+        .flex { display: flex; }
+        .inline-flex { display: inline-flex; }
+        .grid { display: grid; }
+        .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .flex-col { flex-direction: column; }
+        .flex-1 { flex: 1 1 0%; }
+        .shrink-0 { flex-shrink: 0; }
+        .items-center { align-items: center; }
+        .items-start { align-items: flex-start; }
+        .justify-between { justify-content: space-between; }
+        .justify-center { justify-content: center; }
+        .justify-around { justify-content: space-around; }
+        .relative { position: relative; }
+        .absolute { position: absolute; }
+        .inset-0 { top: 0; right: 0; bottom: 0; left: 0; }
+        .bottom-0 { bottom: 0; }
+        .w-full { width: 100%; }
+        .h-full { height: 100%; }
+        .min-w-0 { min-width: 0; }
+        .min-h-0 { min-height: 0; }
+        .overflow-hidden { overflow: hidden; }
+        .overflow-y-auto { overflow-y: auto; }
+        .overflow-x-auto { overflow-x: auto; }
+        .gap-1\.5 { gap: 0.375rem; }
+        .gap-2 { gap: 0.5rem; }
+        .gap-2\.5 { gap: 0.625rem; }
+        .gap-3 { gap: 0.75rem; }
+        .gap-4 { gap: 1rem; }
+        .gap-5 { gap: 1.25rem; }
+        .gap-6 { gap: 1.5rem; }
+        .p-3\.5 { padding: 0.875rem; }
+        .p-4 { padding: 1rem; }
+        .p-5 { padding: 1.25rem; }
+        .p-6 { padding: 1.5rem; }
+        .pb-24 { padding-bottom: 6rem; }
+        .rounded-2xl { border-radius: 1rem; }
+        .rounded-3xl { border-radius: 1.5rem; }
+        .rounded-full { border-radius: 9999px; }
+        .bg-white { background-color: #ffffff; }
+        .bg-gray-50 { background-color: #f9fafb; }
+        .bg-blue-50 { background-color: #eff6ff; }
+        .bg-blue-600 { background-color: #2563eb; }
+        .bg-green-50 { background-color: #f0fdf4; }
+        .bg-green-600 { background-color: #16a34a; }
+        .bg-sky-50 { background-color: #f0f9ff; }
+        .bg-sky-600 { background-color: #0284c7; }
+        .bg-emerald-50 { background-color: #ecfdf5; }
+        .bg-emerald-600 { background-color: #059669; }
+        .bg-amber-50\/90 { background-color: #fffbeb; }
+        .bg-amber-600 { background-color: #d97706; }
+        .bg-indigo-50\/85 { background-color: #eef2ff; }
+        .bg-indigo-600 { background-color: #4f46e5; }
+        .bg-teal-50\/90 { background-color: #f0fdfa; }
+        .bg-teal-600 { background-color: #0d9488; }
+        .bg-orange-50 { background-color: #fff7ed; }
+        .text-white { color: #ffffff; }
+        .text-gray-400 { color: #9ca3af; }
+        .text-gray-500 { color: #6b7280; }
+        .text-gray-800 { color: #1f2937; }
+        .text-blue-600 { color: #2563eb; }
+        .text-emerald-700 { color: #047857; }
+        .text-xs { font-size: 0.75rem; line-height: 1rem; }
+        .text-sm { font-size: 0.875rem; line-height: 1.25rem; }
+        .text-lg { font-size: 1.125rem; line-height: 1.75rem; }
+        .text-2xl { font-size: 1.5rem; line-height: 2rem; }
+        .font-semibold { font-weight: 600; }
+        .font-bold { font-weight: 700; }
+        button { cursor: pointer; border: none; font-family: inherit; }
+        svg { max-width: 100%; }
+
         .glass-card { background: rgba(255, 255, 255, 0.92); backdrop-filter: blur(10px); }
         .custom-map-marker { background: transparent; border: none; }
         .leaflet-bottom { bottom: 84px !important; }
@@ -68,7 +170,7 @@
 <body class="flex items-center justify-center min-h-screen">
 
     <!-- Mobile Device Container -->
-    <div class="app-device-shell w-full h-[100dvh] sm:h-[800px] sm:w-[400px] sm:rounded-[40px] sm:border-[10px] border-gray-900 overflow-hidden relative bg-white shadow-2xl flex flex-col">
+    <div id="app-device-shell" class="app-device-shell w-full sm:w-[400px] sm:rounded-[40px] sm:border-[10px] border-gray-900 overflow-hidden relative bg-white shadow-2xl flex flex-col">
         
         <!-- ================= HOME TAB ================= -->
         <section id="tab-home" class="flex-1 flex flex-col tab-content overflow-y-auto pb-24 bg-gray-50">
@@ -90,6 +192,22 @@
                     </div>
                 </div>
                 <p class="text-gray-500 text-sm">Explore 52 acres of historic coppiced woodland, wildlife ponds, and forest trails.</p>
+
+                <!-- Live Highgate Sunset & Seasonal Woodland Status -->
+                <div id="home-sunset-season-bar" class="mt-3 bg-indigo-50/85 border border-indigo-200/80 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2.5">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="h-8 w-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                            <i id="home-sunset-icon" class="ph-fill ph-moon-stars text-base"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span id="home-sunset-headline" class="text-[11px] font-bold text-indigo-950 truncate">Highgate Sunset 15:54</span>
+                                <span id="home-season-badge" class="text-[9px] font-bold bg-indigo-200/80 text-indigo-900 px-2 py-0.5 rounded-full shrink-0">Winter Canopy</span>
+                            </div>
+                            <span id="home-sunset-subtext" class="text-[10px] text-indigo-800/85 block truncate mt-0.5">Holly berries, evergreen ivy &amp; dusk Tawny Owl calls</span>
+                        </div>
+                    </div>
+                </div>
 
                 <!-- Automatic Offline Mode Active Notice -->
                 <div id="home-offline-active-bar" class="hidden mt-3 bg-teal-50 border border-teal-200 rounded-2xl px-3.5 py-2.5 items-center justify-between gap-2">
@@ -124,6 +242,26 @@
                         </div>
                         <span class="font-semibold text-sky-950 text-xs text-center">BirdNET V3</span>
                     </div>
+                </div>
+
+                <!-- Queen's Wood Explorer Life List & Woodland Badges -->
+                <div id="explorer-lifelist-card" class="bg-white rounded-3xl p-4 border border-emerald-200/80 shadow-sm flex flex-col gap-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <div class="h-10 w-10 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                                <i class="ph-fill ph-medal text-xl"></i>
+                            </div>
+                            <div class="min-w-0">
+                                <h3 class="font-bold text-gray-800 text-sm">Woodland Life List</h3>
+                                <p id="lifelist-progress-subtitle" class="text-[11px] text-gray-500 truncate">0 of 12 resident species &amp; landmarks discovered</p>
+                            </div>
+                        </div>
+                        <span id="lifelist-badge-count" class="text-[10px] font-extrabold bg-emerald-100 text-emerald-800 px-2.5 py-1 rounded-full shrink-0">0/5 Badges</span>
+                    </div>
+                    <div class="w-full bg-gray-100 h-2 rounded-full overflow-hidden">
+                        <div id="lifelist-progress-bar" class="bg-emerald-600 h-full rounded-full transition-all duration-300" style="width: 0%;"></div>
+                    </div>
+                    <div id="explorer-badges-row" class="flex items-center gap-2 overflow-x-auto pb-0.5"></div>
                 </div>
 
                 <!-- Queen's Wood Cafe (Lodge 42) Featured Card -->
@@ -713,6 +851,38 @@
                 <i class="ph-bold ph-crosshair text-xl"></i>
             </button>
 
+            <!-- Interactive Checkpoint Card Deck for Curated Walks -->
+            <div id="walk-checkpoints-deck" class="hidden absolute bottom-[88px] left-3.5 right-3.5 z-[1002] glass-card rounded-3xl p-4 shadow-2xl border border-white flex-col gap-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span id="walk-deck-step-pill" class="text-[10px] font-extrabold bg-sky-600 text-white px-2.5 py-0.5 rounded-full shrink-0">Stop 1 of 4</span>
+                        <span id="walk-deck-trail-name" class="text-[11px] font-bold text-gray-700 truncate">Frog Pool &amp; Coppice Loop</span>
+                    </div>
+                    <button type="button" onclick="closeWalkCheckpointDeck()" class="text-[11px] font-bold text-gray-500 hover:text-gray-800 bg-gray-100 px-2.5 py-1 rounded-full shrink-0">
+                        End Walk
+                    </button>
+                </div>
+                <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0 flex-1">
+                        <h4 id="walk-deck-stop-title" class="font-bold text-gray-900 text-sm leading-snug">Queenswood Road Gate</h4>
+                        <span id="walk-deck-stop-meta" class="text-[10px] font-semibold text-emerald-700 block mt-0.5">Ancient Woodland Entry • 0 m away</span>
+                    </div>
+                    <button type="button" id="walk-deck-checkin-btn" onclick="checkInCurrentWalkStop()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold px-3 py-1.5 rounded-full shadow-sm shrink-0 transition-colors">
+                        Check In
+                    </button>
+                </div>
+                <p id="walk-deck-stop-fact" class="text-xs text-gray-600 leading-relaxed">Historic southern entrance leading into centuries-old coppiced hornbeam and spring bluebell drifts.</p>
+                <div class="flex items-center justify-between gap-2 pt-1 border-t border-gray-100">
+                    <button type="button" onclick="stepWalkCheckpoint(-1)" class="bg-gray-100 hover:bg-gray-200 text-gray-700 text-[11px] font-bold px-3 py-1.5 rounded-full transition-colors">
+                        &larr; Prev Stop
+                    </button>
+                    <div id="walk-deck-dots" class="flex items-center gap-1.5"></div>
+                    <button type="button" onclick="stepWalkCheckpoint(1)" class="bg-gray-900 hover:bg-gray-800 text-white text-[11px] font-bold px-3 py-1.5 rounded-full transition-colors">
+                        Next Stop &rarr;
+                    </button>
+                </div>
+            </div>
+
             <!-- Active Route Summary Banner -->
             <div id="active-route-banner" class="hidden absolute bottom-[88px] left-4 right-4 z-[1001] glass-card rounded-2xl p-3.5 shadow-xl border border-white flex items-center justify-between gap-3">
                 <div class="flex items-center gap-3 min-w-0 flex-1">
@@ -1124,10 +1294,10 @@
             <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex flex-col gap-3">
                 <div class="flex items-center justify-between">
                     <span class="font-bold text-gray-800 text-sm">App Updates</span>
-                    <span id="app-version-badge" class="text-[10px] font-bold bg-gray-100 text-gray-700 px-2.5 py-0.5 rounded-full">v1.6.8</span>
+                    <span id="app-version-badge" class="text-[10px] font-bold bg-gray-100 text-gray-700 px-2.5 py-0.5 rounded-full">v1.7.1</span>
                 </div>
                 <p id="app-update-status" class="text-[11px] text-gray-500 leading-relaxed">
-                    Running Queen's Wood v1.6.8 with inline offline SVG icons, automatic offline map &amp; trail loading, Pl@ntNet ID, and BirdNET+ V3.0 acoustics.
+                    Running Queen's Wood v1.7.1 with instant first paint, live GPS turn-by-turn progression, curated walk checkpoints, Life List badges, Highgate sunset status, and BirdNET+ V3.0 acoustics.
                 </p>
                 <div class="flex items-center gap-2">
                     <button type="button" id="check-updates-btn" onclick="checkForAppUpdates(true)" class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-semibold py-2.5 px-3 rounded-full transition-colors flex items-center justify-center gap-1.5">
@@ -1228,9 +1398,12 @@
                     </button>
                 </div>
                 <hr class="border-gray-100">
-                <div class="flex justify-between items-center">
-                    <span class="font-medium text-gray-700 text-sm">Push Notifications</span>
-                    <button type="button" onclick="toggleSettingSwitch(this)" data-enabled="false" class="w-10 h-6 bg-gray-300 rounded-full relative transition-colors">
+                <div class="flex justify-between items-center gap-3">
+                    <div>
+                        <span class="font-medium text-gray-700 text-sm block">Push Notifications</span>
+                        <span id="push-notif-status-label" class="text-[11px] text-gray-400">Dusk owl &amp; nearby trail wildlife alerts</span>
+                    </div>
+                    <button type="button" id="push-notifications-toggle" onclick="togglePushNotificationsSwitch(this)" data-enabled="false" class="w-10 h-6 bg-gray-300 rounded-full relative transition-colors shrink-0">
                         <div class="switch-knob absolute left-1 top-1 bg-white w-4 h-4 rounded-full shadow-sm transition-all"></div>
                     </button>
                 </div>
@@ -1315,12 +1488,11 @@
 
     </div>
 
-    <!-- Leaflet JS -->
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Leaflet JS (deferred so it never blocks first paint) -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
     
     <script>
         // --- Self-Contained Offline Inline SVG Icon Library ---
-        // Guarantees every icon renders crisply even when offline or when CDN icon fonts are unreachable.
         const OFFLINE_SVG_ICONS = {
             'wifi-slash': '<path d="M2 2l20 20"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M2 8.82a15 15 0 0 1 4.17-2.65"/><path d="M10.66 5c4.01-.36 8.14.9 11.34 3.76"/><path d="M16.85 11.25a10 10 0 0 1 2.22 1.68"/><path d="M5 12.86a10 10 0 0 1 5.17-2.89"/><circle cx="12" cy="20" r="1.2" fill="currentColor" stroke="none"/>',
             'sun': '<circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
@@ -1374,7 +1546,7 @@
             'check': '<polyline points="20 6 9 17 4 12"/>',
             'star': '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" fill="currentColor" stroke="none"/>',
             'tree': '<path d="M12 3 5 12h4l-3 6h12l-3-6h4L12 3z"/><line x1="12" y1="18" x2="12" y2="22"/>',
-            'apple-logo': '<path d="M12 20.94c1.5 0 2.75 1.06 4 1.06 3 0 6-8 6-12.22A4.91 4.91 0 0 0 17 5c-2.22 0-4 1.44-5 2-1-.56-2.78-2-5-2a4.9 4.9 0 0 0-5 4.78C2 14 5 22 8 22c1.25 0 2.5-1.06 4-1.06Z"/><path d="M10 2c1 .5 2 2 2 5"/>',
+            'apple-logo': '<path d="M12 20.94c1.5 0 2.75 1.06 4 1.06 3 0 6-8 6-12.22A4.91 4.91 0 0 0 17 5c-2.22 0-4 1.44-5 2-1-.56-2.78-2-5-2a4.91 4.91 0 0 0-5 4.78C2 14 5 22 8 22c1.25 0 2.5-1.06 4-1.06Z"/><path d="M10 2c1 .5 2 2 2 5"/>',
             'export': '<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/>',
             'android-logo': '<rect x="5" y="10" width="14" height="9" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><line x1="9" y1="4" x2="7.5" y2="2"/><line x1="15" y1="4" x2="16.5" y2="2"/>',
             'house': '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
@@ -1384,7 +1556,10 @@
             'caret-right': '<polyline points="9 18 15 12 9 6"/>',
             'caret-down': '<polyline points="6 9 12 15 18 9"/>',
             'trash': '<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
-            'spinner': '<path d="M21 12a9 9 0 1 1-6.219-8.56"/>'
+            'spinner': '<path d="M21 12a9 9 0 1 1-6.219-8.56"/>',
+            'medal': '<circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/>',
+            'moon-stars': '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/><path d="M19 3v4"/><path d="M21 5h-4"/>',
+            'sparkle': '<path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/>'
         };
 
         let offlineIconsForced = false;
@@ -1426,7 +1601,6 @@
             const isFill = classes.includes('ph-fill');
             const strokeW = isBold ? '2.4' : (isFill ? '2.1' : '1.9');
 
-            // Remove Phosphor font classes so the webfont doesn't double-render next to our SVG
             el.classList.remove('ph', 'ph-bold', 'ph-fill', 'ph-regular', iconClass);
             el.classList.add('qw-svg-hydrated');
             el.dataset.qwIconHydrated = iconName;
@@ -1441,7 +1615,7 @@
         }
 
         function startOfflineIconObserver() {
-            if (iconMutationObserver || typeof MutationObserver === 'undefined') return;
+            if (iconMutationObserver || typeof MutationObserver === 'undefined' || !document.body) return;
             iconMutationObserver = new MutationObserver((mutations) => {
                 if (!shouldUseOfflineSvgIcons()) return;
                 mutations.forEach(m => {
@@ -1488,7 +1662,7 @@
         }
 
         // --- App Version & Update Detection ---
-        const APP_VERSION = '1.6.8';
+        const APP_VERSION = '1.7.1';
         let latestRemoteVersion = null;
 
         function compareSemver(a, b) {
@@ -1622,10 +1796,8 @@
             const wasOffline = isAppOffline;
             isAppOffline = true;
 
-            // 1. Immediately hydrate all icons with crisp inline SVGs
             hydrateOfflineIcons(document, true);
 
-            // 2. Show header offline pill & home offline active banner
             const pill = document.getElementById('network-status-pill');
             if (pill) {
                 pill.classList.remove('hidden');
@@ -1638,13 +1810,13 @@
                 activeBar.classList.add('flex');
             }
 
-            // 3. Automatically initialize & preload the offline map, trails, landmarks & cached sightings
-            initDirectionsMap();
-            if (map && trailOverlayGroup && !map.hasLayer(trailOverlayGroup)) {
-                trailOverlayGroup.addTo(map);
+            if (map) {
+                if (trailOverlayGroup && !map.hasLayer(trailOverlayGroup)) {
+                    trailOverlayGroup.addTo(map);
+                }
+                renderHandDrawnTrailOverlay();
+                renderSightingMapMarkers();
             }
-            renderHandDrawnTrailOverlay();
-            renderSightingMapMarkers();
 
             const cachedCount = parseInt(safeGetStorage('qw_offline_tile_count', '0'), 10) || 0;
             const mapPill = document.getElementById('map-offline-pill');
@@ -1660,7 +1832,6 @@
                     : 'Offline Mode active — woodland trails, GPS & field guide loaded.';
             }
 
-            // 4. Load cached weather & cached sightings so offline screens stay populated
             restoreCachedWeatherOffline();
             restoreCachedInaturalistOffline();
 
@@ -1689,7 +1860,6 @@
             fetchLiveWoodSightings();
             syncQueuedOfflineSightings();
 
-            // Auto-cache map tiles in background if not yet cached
             const cachedCount = parseInt(safeGetStorage('qw_offline_tile_count', '0'), 10) || 0;
             if (cachedCount === 0) {
                 downloadQueensWoodOffline(true);
@@ -1887,52 +2057,30 @@
             await refreshOfflineCacheStatusUi();
         }
 
-        // --- PWA Install & Dynamic Manifest ---
+        // --- PWA Install & Persistent Data-URI Manifest ---
         let deferredInstallPrompt = null;
 
         function setupDynamicPwaManifest() {
             try {
-                const canvas = document.createElement('canvas');
-                canvas.width = 192;
-                canvas.height = 192;
-                const ctx = canvas.getContext('2d');
-                if (ctx) {
-                    ctx.fillStyle = '#16a34a';
-                    ctx.beginPath();
-                    ctx.roundRect(0, 0, 192, 192, 42);
-                    ctx.fill();
-                    ctx.strokeStyle = '#ffffff';
-                    ctx.lineWidth = 12;
-                    ctx.lineCap = 'round';
-                    ctx.lineJoin = 'round';
-                    ctx.beginPath();
-                    ctx.moveTo(96, 36);
-                    ctx.bezierCurveTo(68, 60, 52, 84, 52, 110);
-                    ctx.arc(96, 110, 44, Math.PI, 0, true);
-                    ctx.bezierCurveTo(140, 84, 124, 60, 96, 36);
-                    ctx.moveTo(96, 78);
-                    ctx.lineTo(96, 152);
-                    ctx.stroke();
+                const svgIconDataUri = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='42' fill='%2316a34a'/%3E%3Cpath d='M96 36c-27 24-42 48-42 72a42 42 0 0 0 84 0c0-24-15-48-42-72zm0 42v72' fill='none' stroke='%23ffffff' stroke-width='12' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E";
+                const touchLink = document.getElementById('apple-touch-icon-link');
+                if (touchLink) touchLink.href = svgIconDataUri;
 
-                    const pngDataUrl = canvas.toDataURL('image/png');
-                    const touchLink = document.getElementById('apple-touch-icon-link');
-                    if (touchLink) touchLink.href = pngDataUrl;
-
-                    const manifest = {
-                        name: "Queen's Wood Trail Guide",
-                        short_name: "Queen's Wood",
-                        start_url: window.location.href.split('#')[0],
-                        display: 'standalone',
-                        background_color: '#ffffff',
-                        theme_color: '#16a34a',
-                        icons: [
-                            { src: pngDataUrl, sizes: '192x192', type: 'image/png' },
-                            { src: pngDataUrl, sizes: '512x512', type: 'image/png' }
-                        ]
-                    };
-                    const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
-                    const manifestLink = document.getElementById('pwa-manifest-link');
-                    if (manifestLink) manifestLink.href = URL.createObjectURL(blob);
+                const manifest = {
+                    name: "Queen's Wood Trail Guide",
+                    short_name: "Queen's Wood",
+                    start_url: window.location.href.split('#')[0],
+                    display: 'standalone',
+                    background_color: '#ffffff',
+                    theme_color: '#16a34a',
+                    icons: [
+                        { src: svgIconDataUri, sizes: '192x192', type: 'image/svg+xml' },
+                        { src: svgIconDataUri, sizes: '512x512', type: 'image/svg+xml' }
+                    ]
+                };
+                const manifestLink = document.getElementById('pwa-manifest-link');
+                if (manifestLink && window.location.protocol.startsWith('http')) {
+                    manifestLink.href = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifest));
                 }
             } catch (_) {}
         }
@@ -2030,62 +2178,79 @@
             saveCartoApiKey();
         }
 
+        function saveBirdNetConfig() {
+            const input = document.getElementById('birdnet-server-input');
+            const status = document.getElementById('birdnet-save-status');
+            const val = (input?.value || '').trim();
+            birdNetServerUrl = val;
+            safeSetStorage('qw_birdnet_server_url', val);
+            if (status) {
+                status.textContent = val ? 'Custom ONNX URL saved!' : 'Restored default BirdNET+ V3.0 URL';
+                status.className = 'text-[11px] text-sky-700 font-semibold truncate';
+                setTimeout(() => {
+                    status.textContent = val ? `Custom: ${val}` : 'Default: Official BirdNET+ V3.0 ONNX';
+                    status.className = 'text-[11px] text-gray-400 truncate';
+                }, 2000);
+            }
+        }
+
         function updateBirdNetEngineStatusUi() {
             const pill = document.getElementById('birdnet-engine-pill');
             const badge = document.getElementById('birdnet-settings-badge');
             const panelBadge = document.getElementById('birdnet-onnx-badge');
             const panelSub = document.getElementById('birdnet-onnx-subtitle');
             const loadBtn = document.getElementById('birdnet-load-onnx-btn');
-            const neuralGate = document.getElementById('birdnet-neural-gate');
+            const gate = document.getElementById('birdnet-neural-gate');
             const quickPanel = document.getElementById('birdnet-quick-panel');
 
-            if (birdNetOnnxReady && birdNetAudioSession) {
-                const label = `ONNX V3.0 (${birdNetOnnxLabels.length.toLocaleString()} spp)`;
-                if (pill) pill.textContent = label;
+            const isReady = Boolean(birdNetOnnxReady && birdNetAudioSession);
+
+            if (isReady) {
+                if (pill) {
+                    pill.textContent = 'BirdNET+ V3.0 ONNX Active';
+                    pill.className = 'text-[10px] font-semibold text-emerald-300 bg-emerald-950/90 border border-emerald-700/80 px-2 py-0.5 rounded-full truncate';
+                }
                 if (badge) {
-                    badge.textContent = 'ONNX Loaded';
+                    badge.textContent = 'Loaded';
                     badge.className = 'text-[10px] font-bold bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full';
                 }
                 if (panelBadge) {
-                    panelBadge.textContent = 'ONNX Active';
+                    panelBadge.textContent = 'Ready';
                     panelBadge.className = 'text-[9px] font-extrabold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full';
                 }
                 if (panelSub) {
-                    panelSub.textContent = `On-device neural network active (${birdNetOnnxLabels.length.toLocaleString()} classes${birdNetGeoSession ? ' + Geomodel V4.0' : ''}).`;
+                    panelSub.textContent = 'On-device ONNX neural network loaded (32 kHz WebAssembly).';
                 }
                 if (loadBtn) {
-                    loadBtn.className = 'flex-[1.4] bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold py-2 px-3 rounded-full shadow-sm flex items-center justify-center gap-1.5 transition-colors';
-                    loadBtn.innerHTML = '<i class="ph-bold ph-check-circle"></i> Neural Net Ready';
+                    loadBtn.innerHTML = '<i class="ph-bold ph-check-circle"></i> Weights Loaded';
                 }
-                if (neuralGate) {
-                    neuralGate.classList.add('hidden');
-                    neuralGate.classList.remove('flex');
+                if (gate) {
+                    gate.classList.add('hidden');
+                    gate.classList.remove('flex');
                 }
                 if (quickPanel) {
                     quickPanel.classList.remove('hidden');
                     quickPanel.classList.add('flex');
                 }
             } else {
-                const isCached = safeGetStorage('qw_birdnet_onnx_cached', 'false') === 'true';
-                if (pill) pill.textContent = 'Neural Net Required';
+                if (pill) {
+                    pill.textContent = 'Neural Net Required';
+                    pill.className = 'text-[10px] font-semibold text-amber-300 bg-amber-950/90 border border-amber-800/80 px-2 py-0.5 rounded-full truncate';
+                }
                 if (badge) {
-                    badge.textContent = isCached ? 'Cached (Load)' : 'Required';
+                    badge.textContent = 'Required';
                     badge.className = 'text-[10px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full';
                 }
                 if (panelBadge) {
-                    panelBadge.textContent = isCached ? 'Cached Offline' : 'Required';
+                    panelBadge.textContent = 'Required';
                     panelBadge.className = 'text-[9px] font-extrabold bg-amber-100 text-amber-900 px-2 py-0.5 rounded-full';
                 }
-                if (panelSub) {
-                    panelSub.textContent = 'Mandatory on-device ONNX neural network (32 kHz WebAssembly).';
-                }
                 if (loadBtn) {
-                    loadBtn.className = 'flex-[1.4] bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-bold py-2 px-3 rounded-full shadow-sm flex items-center justify-center gap-1.5 transition-colors';
                     loadBtn.innerHTML = '<i class="ph-bold ph-download-simple"></i> Download Neural Net';
                 }
-                if (neuralGate) {
-                    neuralGate.classList.remove('hidden');
-                    neuralGate.classList.add('flex');
+                if (gate) {
+                    gate.classList.remove('hidden');
+                    gate.classList.add('flex');
                 }
                 if (quickPanel) {
                     quickPanel.classList.add('hidden');
@@ -2095,27 +2260,73 @@
             hydrateOfflineIcons();
         }
 
-        function saveBirdNetConfig() {
-            const serverInput = document.getElementById('birdnet-server-input');
-            const status = document.getElementById('birdnet-save-status');
+        // --- Live Weather, Highgate Sunset & Seasonal Status (Open-Meteo + Offline Cache) ---
+        let highgateSunsetIso = '';
+        let highgateSunriseIso = '';
+        let duskAlertSentToday = false;
 
-            birdNetServerUrl = (serverInput?.value || '').trim();
-            safeSetStorage('qw_birdnet_server_url', birdNetServerUrl);
-            updateBirdNetEngineStatusUi();
+        function getSeasonalWoodlandInfo(date = new Date()) {
+            const month = date.getMonth();
+            if (month >= 2 && month <= 4) {
+                return {
+                    badge: 'Spring Bluebells',
+                    tip: 'English bluebells, wood anemones & drumming woodpeckers'
+                };
+            }
+            if (month >= 5 && month <= 7) {
+                return {
+                    badge: 'Summer Glades',
+                    tip: 'Stag beetles, speckled wood butterflies & Frog Pool dragonflies'
+                };
+            }
+            if (month >= 8 && month <= 10) {
+                return {
+                    badge: 'Autumn Mast',
+                    tip: 'Wild service crimson leaves, bracket fungi & hornbeam nuts'
+                };
+            }
+            return {
+                badge: 'Winter Canopy',
+                tip: 'Evergreen holly berries, ivy & dusk Tawny Owl territorial calls'
+            };
+        }
 
-            if (status) {
-                status.textContent = 'Saved!';
-                status.className = 'text-[11px] text-emerald-600 font-semibold truncate';
-                setTimeout(() => {
-                    status.textContent = birdNetServerUrl
-                        ? 'Custom ONNX endpoint configured'
-                        : 'Default: Official BirdNET+ V3.0 ONNX';
-                    status.className = 'text-[11px] text-gray-400 truncate';
-                }, 2000);
+        function renderHighgateSunsetAndSeason() {
+            const headlineEl = document.getElementById('home-sunset-headline');
+            const badgeEl = document.getElementById('home-season-badge');
+            const subtextEl = document.getElementById('home-sunset-subtext');
+            const iconEl = document.getElementById('home-sunset-icon');
+
+            const now = new Date();
+            const season = getSeasonalWoodlandInfo(now);
+            if (badgeEl) badgeEl.textContent = season.badge;
+
+            const fallbackSunset = new Date(now);
+            fallbackSunset.setHours(15, 53, 0, 0);
+            const sunsetDate = highgateSunsetIso ? new Date(highgateSunsetIso) : fallbackSunset;
+
+            if (!Number.isNaN(sunsetDate.getTime())) {
+                const hhmm = sunsetDate.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+                const minsToSunset = Math.round((sunsetDate.getTime() - now.getTime()) / 60000);
+
+                if (minsToSunset > 90) {
+                    if (headlineEl) headlineEl.textContent = `Highgate Sunset ${hhmm}`;
+                    if (subtextEl) subtextEl.textContent = season.tip;
+                } else if (minsToSunset > 0) {
+                    if (headlineEl) headlineEl.textContent = `Dusk in ${minsToSunset} mins (${hhmm})`;
+                    if (subtextEl) subtextEl.textContent = 'Tawny Owl activity starting — keep to main paths';
+                    if (iconEl) {
+                        iconEl.className = 'ph-fill ph-sparkle text-base';
+                        delete iconEl.dataset.qwIconHydrated;
+                        hydrateSingleIconElement(iconEl);
+                    }
+                } else {
+                    if (headlineEl) headlineEl.textContent = `After Sunset (${hhmm}) • Dusk Active`;
+                    if (subtextEl) subtextEl.textContent = 'Tawny Owls active in canopy — use a torch on trails';
+                }
             }
         }
 
-        // --- Live Weather (Open-Meteo Highgate + Offline Cache) ---
         function applyWeatherUi(temp, iconClass) {
             const tempEl = document.getElementById('weather-temp');
             const iconEl = document.getElementById('weather-icon');
@@ -2125,15 +2336,21 @@
                 delete iconEl.dataset.qwIconHydrated;
                 hydrateSingleIconElement(iconEl);
             }
+            renderHighgateSunsetAndSeason();
         }
 
         function restoreCachedWeatherOffline() {
             try {
                 const cached = JSON.parse(safeGetStorage('qw_last_weather', 'null'));
-                if (cached && typeof cached.temp === 'number' && cached.iconClass) {
-                    applyWeatherUi(cached.temp, cached.iconClass);
+                if (cached) {
+                    if (cached.sunset) highgateSunsetIso = cached.sunset;
+                    if (cached.sunrise) highgateSunriseIso = cached.sunrise;
+                    if (typeof cached.temp === 'number' && cached.iconClass) {
+                        applyWeatherUi(cached.temp, cached.iconClass);
+                    }
                 }
             } catch (_) {}
+            renderHighgateSunsetAndSeason();
         }
 
         async function fetchQueensWoodWeather() {
@@ -2145,7 +2362,7 @@
                 return;
             }
             try {
-                const url = 'https://api.open-meteo.com/v1/forecast?latitude=51.5819&longitude=-0.1425&current=temperature_2m,weather_code';
+                const url = 'https://api.open-meteo.com/v1/forecast?latitude=51.5819&longitude=-0.1425&current=temperature_2m,weather_code&daily=sunrise,sunset&timezone=Europe%2FLondon';
                 const res = await fetch(url);
                 if (!res.ok) return;
                 const data = await res.json();
@@ -2153,6 +2370,8 @@
                 if (!current) return;
                 const temp = Math.round(Number(current.temperature_2m));
                 const code = Number(current.weather_code);
+                highgateSunsetIso = data.daily?.sunset?.[0] || '';
+                highgateSunriseIso = data.daily?.sunrise?.[0] || '';
 
                 let iconClass = 'ph-fill ph-cloud';
                 if (code === 0) {
@@ -2169,8 +2388,14 @@
                     iconClass = 'ph-fill ph-cloud-lightning';
                 }
 
-                safeSetStorage('qw_last_weather', JSON.stringify({ temp, iconClass }));
+                safeSetStorage('qw_last_weather', JSON.stringify({
+                    temp,
+                    iconClass,
+                    sunset: highgateSunsetIso,
+                    sunrise: highgateSunriseIso
+                }));
                 applyWeatherUi(temp, iconClass);
+                checkDuskAndWildlifeAlerts();
             } catch (_) {
                 restoreCachedWeatherOffline();
             }
@@ -2314,6 +2539,36 @@
                     [51.58250, -0.14150],
                     [51.58150, -0.14040],
                     [51.58034, -0.14191]
+                ],
+                stops: [
+                    {
+                        name: 'Queenswood Road Gate',
+                        lat: 51.58034,
+                        lng: -0.14191,
+                        tag: 'Historic South Gate',
+                        fact: 'Queen’s Wood is a 52-acre remnant of the ancient Forest of Middlesex, protected since 1898.'
+                    },
+                    {
+                        name: 'Frog Pool Wildlife Pond',
+                        lat: 51.58179,
+                        lng: -0.14290,
+                        tag: 'Amphibian Sanctuary',
+                        fact: 'Fed by natural clay-basin runoff; breeding site for common frogs, smooth newts, and broad-bodied chasers.'
+                    },
+                    {
+                        name: 'Coppiced Hornbeam Glade',
+                        lat: 51.58250,
+                        lng: -0.14150,
+                        tag: 'Traditional Forestry',
+                        fact: 'Multi-stemmed hornbeams here were cut on 15-year cycles for Tudor and Victorian charcoal and tool handles.'
+                    },
+                    {
+                        name: 'East Hollow Bluebell Slope',
+                        lat: 51.58150,
+                        lng: -0.14040,
+                        tag: 'Ancient Indicator Flora',
+                        fact: 'Dense carpets of native English bluebells and wood anemones prove the soil has remained unploughed for centuries.'
+                    }
                 ]
             },
             {
@@ -2331,6 +2586,36 @@
                     [51.58390, -0.14161],
                     [51.58210, -0.14360],
                     [51.58154, -0.14634]
+                ],
+                stops: [
+                    {
+                        name: "Queen's Wood Cafe (Lodge 42)",
+                        lat: 51.58154,
+                        lng: -0.14634,
+                        tag: 'Permaculture Garden',
+                        fact: 'Built in 1898 as the head keeper’s lodge; now a community-run organic cafe surrounded by wildlife ponds.'
+                    },
+                    {
+                        name: 'West Valley Stream Crossing',
+                        lat: 51.58237,
+                        lng: -0.14441,
+                        tag: 'London Clay Valley',
+                        fact: 'Seasonal winter springs carve this mossy valley where wrens and robins forage among fallen deadwood.'
+                    },
+                    {
+                        name: 'Highgate North Oak Ridge',
+                        lat: 51.58390,
+                        lng: -0.14161,
+                        tag: 'High Canopy Habitat',
+                        fact: 'Standing 110m above sea level, mature sessile oaks host Great Spotted Woodpeckers and Tawny Owls.'
+                    },
+                    {
+                        name: 'Central Glade Junction',
+                        lat: 51.58210,
+                        lng: -0.14360,
+                        tag: 'Woodland Crossroads',
+                        fact: 'Sunlit canopy gaps allow hazel, hawthorn, and wild cherry to flower for woodland pollinators.'
+                    }
                 ]
             },
             {
@@ -2347,6 +2632,36 @@
                     [51.58390, -0.14161],
                     [51.58302, -0.13837],
                     [51.58034, -0.14191]
+                ],
+                stops: [
+                    {
+                        name: 'Queenswood Road Entrance',
+                        lat: 51.58034,
+                        lng: -0.14191,
+                        tag: 'Gate 1 of 4 • South',
+                        fact: 'Formerly known as Churchyard Bottom Wood before Hornsey Borough Council opened it to the public in 1898.'
+                    },
+                    {
+                        name: 'Muswell Hill Road Entrance',
+                        lat: 51.58110,
+                        lng: -0.14686,
+                        tag: 'Gate 2 of 4 • West',
+                        fact: 'Links directly across Muswell Hill Road toward Highgate Wood, forming a vital green wildlife corridor.'
+                    },
+                    {
+                        name: 'Connaught Gardens Entrance',
+                        lat: 51.58390,
+                        lng: -0.14161,
+                        tag: 'Gate 3 of 4 • North',
+                        fact: 'Quiet northern woodland gateway bordered by ancient boundary earthworks and veteran hornbeams.'
+                    },
+                    {
+                        name: 'Wood Vale Entrance',
+                        lat: 51.58302,
+                        lng: -0.13837,
+                        tag: 'Gate 4 of 4 • East',
+                        fact: 'Home to rare Wild Service Trees (Sorbus torminalis), a classic botanical indicator of primary woodland.'
+                    }
                 ]
             }
         ];
@@ -2669,7 +2984,6 @@
             const cacheKey = `${profile}_${fromCoords[0].toFixed(5)},${fromCoords[1].toFixed(5)}_${toCoords[0].toFixed(5)},${toCoords[1].toFixed(5)}`;
             if (roadRouteCache[cacheKey]) return roadRouteCache[cacheKey];
 
-            // Skip network call immediately when offline so offline routing responds instantaneously
             if (isAppOffline || navigator.onLine === false) {
                 const offlineSegment = [fromCoords, toCoords];
                 return {
@@ -3273,11 +3587,9 @@
             const ctx = canvas.getContext('2d');
             if (!ctx) return '';
 
-            // Warm woodland topographic parchment/sage background
             ctx.fillStyle = '#eef5ed';
             ctx.fillRect(0, 0, 256, 256);
 
-            // Subtle topographic contour lines
             ctx.strokeStyle = 'rgba(22, 163, 74, 0.14)';
             ctx.lineWidth = 1;
             ctx.beginPath();
@@ -3287,11 +3599,9 @@
             ctx.bezierCurveTo(85, 214, 170, 170, 256, 192);
             ctx.stroke();
 
-            // Subtle tile grid border
             ctx.strokeStyle = 'rgba(15, 23, 42, 0.06)';
             ctx.strokeRect(0, 0, 256, 256);
 
-            // Subtle offline indicator label
             ctx.fillStyle = 'rgba(21, 128, 61, 0.35)';
             ctx.font = '600 10px Inter, sans-serif';
             ctx.textAlign = 'center';
@@ -3300,67 +3610,72 @@
             return canvas.toDataURL('image/png');
         }
 
-        const CachedOfflineTileLayer = (typeof L !== 'undefined') ? L.TileLayer.extend({
-            createTile: function (coords, done) {
-                const tile = document.createElement('img');
-                tile.alt = '';
-                tile.setAttribute('role', 'presentation');
-                const url = this.getTileUrl(coords);
+        let CachedOfflineTileLayer = null;
+        function ensureCachedOfflineTileLayerClass() {
+            if (CachedOfflineTileLayer || typeof L === 'undefined') return CachedOfflineTileLayer;
+            CachedOfflineTileLayer = L.TileLayer.extend({
+                createTile: function (coords, done) {
+                    const tile = document.createElement('img');
+                    tile.alt = '';
+                    tile.setAttribute('role', 'presentation');
+                    const url = this.getTileUrl(coords);
 
-                const renderFallback = () => {
-                    tile.onload = () => done(null, tile);
-                    tile.onerror = () => done(null, tile);
-                    tile.src = drawOfflineWoodlandFallbackTile(coords);
-                };
-
-                const loadFromBlob = (blob) => {
-                    const objUrl = URL.createObjectURL(blob);
-                    tile.onload = () => {
-                        URL.revokeObjectURL(objUrl);
-                        done(null, tile);
+                    const renderFallback = () => {
+                        tile.onload = () => done(null, tile);
+                        tile.onerror = () => done(null, tile);
+                        tile.src = drawOfflineWoodlandFallbackTile(coords);
                     };
-                    tile.onerror = () => {
-                        URL.revokeObjectURL(objUrl);
-                        renderFallback();
-                    };
-                    tile.src = objUrl;
-                };
 
-                (async () => {
-                    try {
-                        const cache = await getOfflineCacheHandle();
-                        if (cache) {
-                            const cachedRes = await cache.match(url);
-                            if (cachedRes) {
-                                const blob = await cachedRes.blob();
-                                loadFromBlob(blob);
+                    const loadFromBlob = (blob) => {
+                        const objUrl = URL.createObjectURL(blob);
+                        tile.onload = () => {
+                            URL.revokeObjectURL(objUrl);
+                            done(null, tile);
+                        };
+                        tile.onerror = () => {
+                            URL.revokeObjectURL(objUrl);
+                            renderFallback();
+                        };
+                        tile.src = objUrl;
+                    };
+
+                    (async () => {
+                        try {
+                            const cache = await getOfflineCacheHandle();
+                            if (cache) {
+                                const cachedRes = await cache.match(url);
+                                if (cachedRes) {
+                                    const blob = await cachedRes.blob();
+                                    loadFromBlob(blob);
+                                    return;
+                                }
+                            }
+
+                            if (isAppOffline || navigator.onLine === false) {
+                                renderFallback();
                                 return;
                             }
-                        }
 
-                        if (isAppOffline || navigator.onLine === false) {
+                            const netRes = await fetch(url);
+                            if (!netRes || !netRes.ok) {
+                                renderFallback();
+                                return;
+                            }
+                            if (cache) {
+                                cache.put(url, netRes.clone()).catch(() => {});
+                            }
+                            const blob = await netRes.blob();
+                            loadFromBlob(blob);
+                        } catch (_) {
                             renderFallback();
-                            return;
                         }
+                    })();
 
-                        const netRes = await fetch(url);
-                        if (!netRes || !netRes.ok) {
-                            renderFallback();
-                            return;
-                        }
-                        if (cache) {
-                            cache.put(url, netRes.clone()).catch(() => {});
-                        }
-                        const blob = await netRes.blob();
-                        loadFromBlob(blob);
-                    } catch (_) {
-                        renderFallback();
-                    }
-                })();
-
-                return tile;
-            }
-        }) : null;
+                    return tile;
+                }
+            });
+            return CachedOfflineTileLayer;
+        }
 
         let landmarkMarkersByName = {};
 
@@ -3370,7 +3685,11 @@
                 return;
             }
             const mapEl = document.getElementById('directions-map');
-            if (!mapEl || typeof L === 'undefined') return;
+            if (!mapEl) return;
+            if (typeof L === 'undefined') {
+                setTimeout(initDirectionsMap, 250);
+                return;
+            }
 
             map = L.map('directions-map', {
                 zoomControl: false,
@@ -3378,8 +3697,9 @@
             }).setView(QUEENS_WOOD_CENTER, 16);
 
             const esriUrl = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}';
-            const tileLayer = CachedOfflineTileLayer
-                ? new CachedOfflineTileLayer(esriUrl, { maxZoom: 19 })
+            const TileLayerCtor = ensureCachedOfflineTileLayerClass();
+            const tileLayer = TileLayerCtor
+                ? new TileLayerCtor(esriUrl, { maxZoom: 19 })
                 : L.tileLayer(esriUrl, { maxZoom: 19, crossOrigin: true });
             tileLayer.addTo(map);
 
@@ -3391,10 +3711,8 @@
             }
             activeRouteLayerGroup = L.layerGroup().addTo(map);
 
-            // Render 39-stroke hand-drawn woodland paths
             renderHandDrawnTrailOverlay();
 
-            // Plot Queen's Wood landmarks
             landmarkMarkersByName = {};
             QUEEN_WOOD_LOCATIONS.forEach(loc => {
                 const iconHtml = `
@@ -3469,20 +3787,91 @@
             }
         }
 
-        function toggleSettingSwitch(btn) {
-            const enabled = btn.dataset.enabled === 'true';
-            const next = !enabled;
-            btn.dataset.enabled = String(next);
-            const knob = btn.querySelector('.switch-knob');
-            if (next) {
-                btn.classList.replace('bg-gray-300', 'bg-blue-600');
-                if (knob) { knob.classList.remove('left-1'); knob.classList.add('right-1'); }
-                if ('Notification' in window && Notification.permission === 'default') {
-                    Notification.requestPermission().catch(() => {});
+        // --- Push Notifications (Dusk & Trail Wildlife Alerts) ---
+        let pushNotificationsEnabled = safeGetStorage('qw_push_alerts_enabled', 'false') === 'true';
+        const alertedSightingIds = new Set();
+
+        function syncPushNotificationsToggleUi() {
+            const btn = document.getElementById('push-notifications-toggle');
+            const label = document.getElementById('push-notif-status-label');
+            if (btn) {
+                btn.dataset.enabled = String(pushNotificationsEnabled);
+                const knob = btn.querySelector('.switch-knob');
+                if (pushNotificationsEnabled) {
+                    btn.classList.remove('bg-gray-300');
+                    btn.classList.add('bg-blue-600');
+                    if (knob) { knob.classList.remove('left-1'); knob.classList.add('right-1'); }
+                } else {
+                    btn.classList.remove('bg-blue-600');
+                    btn.classList.add('bg-gray-300');
+                    if (knob) { knob.classList.remove('right-1'); knob.classList.add('left-1'); }
                 }
-            } else {
-                btn.classList.replace('bg-blue-600', 'bg-gray-300');
-                if (knob) { knob.classList.remove('right-1'); knob.classList.add('left-1'); }
+            }
+            if (label) {
+                label.textContent = pushNotificationsEnabled
+                    ? 'Active: Alerts 30m before dusk & near trail sightings'
+                    : 'Dusk owl & nearby trail wildlife alerts';
+            }
+        }
+
+        function sendWoodlandLocalNotification(title, body) {
+            showMapToast(`${title}: ${body}`);
+            if ('Notification' in window && Notification.permission === 'granted') {
+                try {
+                    new Notification(title, { body });
+                } catch (_) {}
+            }
+        }
+
+        function togglePushNotificationsSwitch(btn) {
+            const next = btn.dataset.enabled !== 'true';
+            pushNotificationsEnabled = next;
+            safeSetStorage('qw_push_alerts_enabled', String(next));
+            syncPushNotificationsToggleUi();
+
+            if (next) {
+                if ('Notification' in window && Notification.permission === 'default') {
+                    Notification.requestPermission().then(perm => {
+                        if (perm === 'granted') {
+                            sendWoodlandLocalNotification("Queen's Wood Alerts Enabled", 'You will be alerted 30 mins before dusk & near trail sightings.');
+                        }
+                        checkDuskAndWildlifeAlerts();
+                    }).catch(() => {});
+                } else {
+                    sendWoodlandLocalNotification("Queen's Wood Alerts Enabled", 'Dusk & nearby trail wildlife alerts are active.');
+                    checkDuskAndWildlifeAlerts();
+                }
+            }
+        }
+
+        function checkDuskAndWildlifeAlerts() {
+            if (!pushNotificationsEnabled) return;
+
+            if (!duskAlertSentToday && highgateSunsetIso) {
+                const sunsetDate = new Date(highgateSunsetIso);
+                const minsLeft = Math.round((sunsetDate.getTime() - Date.now()) / 60000);
+                if (minsLeft > 0 && minsLeft <= 35) {
+                    duskAlertSentToday = true;
+                    sendWoodlandLocalNotification(
+                        `Dusk in ${minsLeft} mins`,
+                        'Tawny Owl activity starting in Queen’s Wood — head toward a gate before dark.'
+                    );
+                }
+            }
+
+            const nearbyPool = [...communityLiveSightings, ...inaturalistSightings];
+            for (const s of nearbyPool) {
+                if (!s || !s.id || alertedSightingIds.has(s.id)) continue;
+                if (typeof s.lat !== 'number' || typeof s.lng !== 'number') continue;
+                const dist = haversineMeters(currentUserLocation, [s.lat, s.lng]);
+                if (dist <= 30) {
+                    alertedSightingIds.add(s.id);
+                    sendWoodlandLocalNotification(
+                        `Nearby Sighting (${Math.round(dist)} m)`,
+                        `${s.name} spotted near ${s.locationName || "Queen's Wood"}`
+                    );
+                    break;
+                }
             }
         }
 
@@ -3499,6 +3888,9 @@
                 (pos) => {
                     currentUserLocation = [pos.coords.latitude, pos.coords.longitude];
                     updateUserLocationMarker();
+                    updateLiveTurnByTurnProgress();
+                    checkWalkCheckpointProximity();
+                    checkDuskAndWildlifeAlerts();
                     if (label) {
                         label.textContent = `Active (${currentUserLocation[0].toFixed(4)}°N, ${Math.abs(currentUserLocation[1]).toFixed(4)}°W)`;
                     }
@@ -3836,15 +4228,208 @@
             return { path: route.allCoords, distMeters, activeMins, startLabel, endLabel };
         }
 
-        async function startNavigation() {
-            const est = await updateRouteEstimate();
-            if (!est) return;
-            closeRoutePlanner();
-            initDirectionsMap();
-            if (!map || !activeRouteLayerGroup) return;
+        // --- Live GPS Turn-by-Turn Progression Engine ---
+        let activeNavState = null;
 
+        function getTurnArrowSvg(turnType) {
+            if (turnType === 'left') {
+                return '<svg viewBox="0 0 24 24" class="w-full h-full" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M19 20v-7a4 4 0 0 0-4-4H5"/><path d="M10 14L5 9l5-5"/></svg>';
+            }
+            if (turnType === 'right') {
+                return '<svg viewBox="0 0 24 24" class="w-full h-full" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20v-7a4 4 0 0 1 4-4h10"/><path d="M14 14l5-5-5-5"/></svg>';
+            }
+            if (turnType === 'slight-left') {
+                return '<svg viewBox="0 0 24 24" class="w-full h-full" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M15 20v-6.5a4 4 0 0 0-1.2-2.8L7 4"/><path d="M7 11V4h7"/></svg>';
+            }
+            if (turnType === 'slight-right') {
+                return '<svg viewBox="0 0 24 24" class="w-full h-full" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 20v-6.5a4 4 0 0 1 1.2-2.8L17 4"/><path d="M17 11V4h-7"/></svg>';
+            }
+            if (turnType === 'arrive') {
+                return '<svg viewBox="0 0 24 24" class="w-full h-full" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>';
+            }
+            return '<svg viewBox="0 0 24 24" class="w-full h-full" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/></svg>';
+        }
+
+        function buildTurnStepsFromPath(pathCoords, endLabel) {
+            if (!Array.isArray(pathCoords) || pathCoords.length < 2) {
+                return [{
+                    latlng: pathCoords?.[0] || currentUserLocation,
+                    turnType: 'arrive',
+                    heading: 'North',
+                    instruction: `Arrive at ${endLabel || "Queen's Wood"}`,
+                    segmentMeters: 0
+                }];
+            }
+
+            const keyPoints = [pathCoords[0]];
+            let accum = 0;
+            for (let i = 1; i < pathCoords.length - 1; i++) {
+                const seg = haversineMeters(pathCoords[i - 1], pathCoords[i]);
+                accum += seg;
+                const bPrev = computeBearing(pathCoords[i - 1], pathCoords[i]);
+                const bNext = computeBearing(pathCoords[i], pathCoords[i + 1]);
+                let delta = ((bNext - bPrev + 540) % 360) - 180;
+                if (accum >= 35 && Math.abs(delta) >= 28) {
+                    keyPoints.push(pathCoords[i]);
+                    accum = 0;
+                }
+            }
+            keyPoints.push(pathCoords[pathCoords.length - 1]);
+
+            const steps = [];
+            for (let i = 0; i < keyPoints.length - 1; i++) {
+                const pStart = keyPoints[i];
+                const pEnd = keyPoints[i + 1];
+                const segMeters = Math.max(10, Math.round(haversineMeters(pStart, pEnd)));
+                const heading = bearingToCardinal(computeBearing(pStart, pEnd));
+
+                let turnType = 'straight';
+                let verb = `Head ${heading.toLowerCase()} on woodland path`;
+
+                if (i > 0) {
+                    const prevBearing = computeBearing(keyPoints[i - 1], pStart);
+                    const nextBearing = computeBearing(pStart, pEnd);
+                    const turnDelta = ((nextBearing - prevBearing + 540) % 360) - 180;
+                    if (turnDelta <= -50) {
+                        turnType = 'left';
+                        verb = `Turn left onto ${heading.toLowerCase()} footpath`;
+                    } else if (turnDelta < -22) {
+                        turnType = 'slight-left';
+                        verb = `Bear left (${heading.toLowerCase()}) on trail`;
+                    } else if (turnDelta >= 50) {
+                        turnType = 'right';
+                        verb = `Turn right onto ${heading.toLowerCase()} footpath`;
+                    } else if (turnDelta > 22) {
+                        turnType = 'slight-right';
+                        verb = `Bear right (${heading.toLowerCase()}) on trail`;
+                    } else {
+                        turnType = 'straight';
+                        verb = `Continue ${heading.toLowerCase()} along trail`;
+                    }
+                }
+
+                steps.push({
+                    latlng: pEnd,
+                    turnType,
+                    heading,
+                    instruction: i === keyPoints.length - 2
+                        ? `${verb} toward ${endLabel || 'destination'}`
+                        : verb,
+                    segmentMeters: segMeters
+                });
+            }
+
+            steps.push({
+                latlng: keyPoints[keyPoints.length - 1],
+                turnType: 'arrive',
+                heading: 'Here',
+                instruction: `Arrive at ${endLabel || 'destination'}`,
+                segmentMeters: 0
+            });
+
+            return steps;
+        }
+
+        function renderActiveTurnByTurnHud() {
+            if (!activeNavState) return;
+            const steps = activeNavState.steps;
+            const idx = Math.min(activeNavState.currentStepIdx, steps.length - 1);
+            const cur = steps[idx];
+            const next = idx + 1 < steps.length ? steps[idx + 1] : null;
+
+            const distToTurn = cur.turnType === 'arrive'
+                ? Math.max(0, Math.round(haversineMeters(currentUserLocation, cur.latlng)))
+                : Math.max(5, Math.round(haversineMeters(currentUserLocation, cur.latlng)));
+
+            const arrowBox = document.getElementById('nav-turn-arrow-box');
+            const distTop = document.getElementById('nav-turn-distance');
+            const headTop = document.getElementById('nav-travel-heading');
+            const stepTop = document.getElementById('nav-step-counter');
+            const instTop = document.getElementById('nav-turn-instruction');
+            const thenPill = document.getElementById('nav-then-pill');
+            const thenArrow = document.getElementById('nav-then-arrow');
+
+            if (arrowBox) arrowBox.innerHTML = getTurnArrowSvg(cur.turnType);
+            if (distTop) distTop.textContent = distToTurn <= 8 && cur.turnType === 'arrive' ? 'Arrived' : `${distToTurn} m`;
+            if (headTop) headTop.textContent = cur.heading;
+            if (stepTop) stepTop.textContent = `Step ${idx + 1}/${steps.length}`;
+            if (instTop) instTop.textContent = cur.instruction;
+
+            if (thenPill && thenArrow) {
+                if (next) {
+                    thenArrow.innerHTML = getTurnArrowSvg(next.turnType);
+                    thenPill.classList.remove('hidden');
+                    thenPill.classList.add('flex');
+                } else {
+                    thenPill.classList.add('hidden');
+                    thenPill.classList.remove('flex');
+                }
+            }
+
+            let remainingMeters = distToTurn;
+            for (let j = idx + 1; j < steps.length - 1; j++) {
+                remainingMeters += steps[j].segmentMeters;
+            }
+            const speedMpm = activeNavState.mode === 'bike' ? 200 : 75;
+            const remMins = Math.max(1, Math.round(remainingMeters / speedMpm));
+            const bannerMeta = document.getElementById('active-route-meta');
+            if (bannerMeta) {
+                bannerMeta.textContent = remainingMeters <= 12
+                    ? `Arrived at ${activeNavState.destinationName}`
+                    : `${remMins} min • ${remainingMeters} m remaining`;
+            }
+        }
+
+        let isReroutingNav = false;
+        async function updateLiveTurnByTurnProgress() {
+            if (!activeNavState || isReroutingNav) return;
+            const steps = activeNavState.steps;
+            const idx = activeNavState.currentStepIdx;
+            const cur = steps[idx];
+            if (!cur) return;
+
+            const distToWaypoint = haversineMeters(currentUserLocation, cur.latlng);
+
+            if (idx < steps.length - 1 && distToWaypoint <= 14) {
+                activeNavState.currentStepIdx++;
+                renderActiveTurnByTurnHud();
+                return;
+            }
+
+            const finalStep = steps[steps.length - 1];
+            if (finalStep && haversineMeters(currentUserLocation, finalStep.latlng) <= 15) {
+                activeNavState.currentStepIdx = steps.length - 1;
+                renderActiveTurnByTurnHud();
+                recordExplorerAction('route_completed');
+                return;
+            }
+
+            let minTrailDist = Infinity;
+            for (const pt of activeNavState.routeCoords) {
+                const d = haversineMeters(currentUserLocation, pt);
+                if (d < minTrailDist) minTrailDist = d;
+            }
+            if (minTrailDist > 38 && activeNavState.destinationCoords) {
+                isReroutingNav = true;
+                showMapToast('Recalculating woodland footpath...');
+                try {
+                    const rerouted = await buildHybridRoute(currentUserLocation, activeNavState.destinationCoords, activeNavState.mode);
+                    activeNavState.routeCoords = rerouted.allCoords;
+                    activeNavState.steps = buildTurnStepsFromPath(rerouted.allCoords, activeNavState.destinationName);
+                    activeNavState.currentStepIdx = 0;
+                    drawActiveRoutePolyline(rerouted.allCoords);
+                } finally {
+                    isReroutingNav = false;
+                }
+            }
+
+            renderActiveTurnByTurnHud();
+        }
+
+        function drawActiveRoutePolyline(coords) {
+            if (!map || !activeRouteLayerGroup) return;
             activeRouteLayerGroup.clearLayers();
-            L.polyline(est.path, {
+            L.polyline(coords, {
                 color: '#ffffff',
                 weight: 9,
                 opacity: 0.9,
@@ -3852,31 +4437,41 @@
                 lineJoin: 'round'
             }).addTo(activeRouteLayerGroup);
 
-            const routeLine = L.polyline(est.path, {
+            return L.polyline(coords, {
                 color: '#2563eb',
                 weight: 5.5,
                 opacity: 0.95,
                 lineCap: 'round',
                 lineJoin: 'round'
             }).addTo(activeRouteLayerGroup);
+        }
 
-            map.fitBounds(routeLine.getBounds(), { padding: [90, 90] });
+        async function startNavigation() {
+            const est = await updateRouteEstimate();
+            if (!est) return;
+            closeWalkCheckpointDeck();
+            closeRoutePlanner();
+            initDirectionsMap();
+            if (!map || !activeRouteLayerGroup) return;
 
-            const firstSegDist = est.path.length >= 2 ? Math.max(15, Math.round(haversineMeters(est.path[0], est.path[1]))) : est.distMeters;
-            const heading = est.path.length >= 2 ? bearingToCardinal(computeBearing(est.path[0], est.path[1])) : 'North';
+            const routeLine = drawActiveRoutePolyline(est.path);
+            if (routeLine) {
+                map.fitBounds(routeLine.getBounds(), { padding: [90, 90] });
+            }
+
+            const destCoords = est.path[est.path.length - 1];
+            activeNavState = {
+                routeCoords: est.path,
+                steps: buildTurnStepsFromPath(est.path, est.endLabel),
+                currentStepIdx: 0,
+                destinationName: est.endLabel || "Queen's Wood",
+                destinationCoords: destCoords,
+                mode: currentTravelMode
+            };
 
             const topBar = document.getElementById('nav-directions-topbar');
             const searchWrap = document.getElementById('map-search-wrapper');
             const creditsWrap = document.getElementById('map-credits-wrapper');
-            const distTop = document.getElementById('nav-turn-distance');
-            const headTop = document.getElementById('nav-travel-heading');
-            const stepTop = document.getElementById('nav-step-counter');
-            const instTop = document.getElementById('nav-turn-instruction');
-
-            if (distTop) distTop.textContent = `${firstSegDist} m`;
-            if (headTop) headTop.textContent = heading;
-            if (stepTop) stepTop.textContent = `Step 1/${Math.max(1, est.path.length - 1)}`;
-            if (instTop) instTop.textContent = `Follow woodland footpath ${heading.toLowerCase()} toward ${est.endLabel || 'destination'}`;
 
             if (topBar) {
                 topBar.classList.remove('hidden');
@@ -3887,11 +4482,9 @@
 
             const banner = document.getElementById('active-route-banner');
             const bannerTitle = document.getElementById('active-route-title');
-            const bannerMeta = document.getElementById('active-route-meta');
             const bannerIcon = document.getElementById('active-route-icon');
 
             if (bannerTitle) bannerTitle.textContent = `To ${est.endLabel || "Queen's Wood"}`;
-            if (bannerMeta) bannerMeta.textContent = `${est.activeMins} min • ${est.distMeters} m via forest paths`;
             if (bannerIcon) {
                 bannerIcon.className = `ph-bold ${currentTravelMode === 'bike' ? 'ph-bicycle' : 'ph-person-simple-walk'} text-xl`;
                 delete bannerIcon.dataset.qwIconHydrated;
@@ -3901,9 +4494,12 @@
                 banner.classList.remove('hidden');
                 banner.classList.add('flex');
             }
+
+            renderActiveTurnByTurnHud();
         }
 
         function clearActiveRoute() {
+            activeNavState = null;
             if (activeRouteLayerGroup) activeRouteLayerGroup.clearLayers();
             const topBar = document.getElementById('nav-directions-topbar');
             const searchWrap = document.getElementById('map-search-wrapper');
@@ -3922,7 +4518,10 @@
             }
         }
 
-        // --- Curated Woodland Walks ---
+        // --- Curated Woodland Walks & Interactive Checkpoint Stops ---
+        let activeWalkState = null;
+        let walkCheckpointMarkers = [];
+
         function renderCuratedTrails() {
             const container = document.getElementById('curated-trails-list');
             if (!container) return;
@@ -3937,7 +4536,7 @@
                                 <span>•</span>
                                 <span>${escapeHtml(trail.distance)}</span>
                                 <span>•</span>
-                                <span>${escapeHtml(trail.difficulty)}</span>
+                                <span>${(trail.stops || []).length} Stops</span>
                             </div>
                         </div>
                         <button type="button" onclick="walkCuratedTrail('${trail.id}')" style="background:${trail.color};" class="text-white text-xs font-bold px-3.5 py-1.5 rounded-full shadow-sm shrink-0 hover:opacity-95 transition-opacity">
@@ -3953,12 +4552,14 @@
             const trail = CURATED_TRAILS.find(t => t.id === trailId);
             if (!trail) return;
 
+            clearActiveRoute();
             switchTab('directions');
             initDirectionsMap();
             setTimeout(() => {
                 if (!map || !activeRouteLayerGroup) return;
                 map.invalidateSize();
                 activeRouteLayerGroup.clearLayers();
+                walkCheckpointMarkers = [];
 
                 const fullLoop = [];
                 for (let i = 0; i < trail.waypoints.length - 1; i++) {
@@ -3983,25 +4584,283 @@
                     lineJoin: 'round'
                 }).addTo(activeRouteLayerGroup);
 
-                map.fitBounds(loopLine.getBounds(), { padding: [85, 85] });
+                const stops = trail.stops || [];
+                activeWalkState = {
+                    trail,
+                    stops,
+                    currentIdx: 0,
+                    checkedInIndices: new Set()
+                };
 
-                const banner = document.getElementById('active-route-banner');
-                const title = document.getElementById('active-route-title');
-                const meta = document.getElementById('active-route-meta');
-                const icon = document.getElementById('active-route-icon');
+                stops.forEach((stop, idx) => {
+                    const pinHtml = `
+                        <div style="background:${trail.color};" class="w-7 h-7 rounded-full border-2 border-white shadow-md flex items-center justify-center text-white text-xs font-extrabold">
+                            ${idx + 1}
+                        </div>
+                    `;
+                    const m = L.marker([stop.lat, stop.lng], {
+                        icon: L.divIcon({
+                            html: pinHtml,
+                            className: 'custom-map-marker',
+                            iconSize: [28, 28],
+                            iconAnchor: [14, 14]
+                        }),
+                        zIndexOffset: 750
+                    }).addTo(activeRouteLayerGroup);
+                    m.on('click', () => selectWalkCheckpoint(idx, true));
+                    walkCheckpointMarkers.push(m);
+                });
 
-                if (title) title.textContent = trail.name;
-                if (meta) meta.textContent = `${trail.duration} • ${trail.distance} circular footpath loop`;
-                if (icon) {
-                    icon.className = 'ph-bold ph-person-simple-walk text-xl';
-                    delete icon.dataset.qwIconHydrated;
-                    hydrateSingleIconElement(icon);
+                map.fitBounds(loopLine.getBounds(), { padding: [95, 95] });
+
+                const deck = document.getElementById('walk-checkpoints-deck');
+                const trailNameEl = document.getElementById('walk-deck-trail-name');
+                if (trailNameEl) trailNameEl.textContent = trail.name;
+                if (deck) {
+                    deck.classList.remove('hidden');
+                    deck.classList.add('flex');
                 }
-                if (banner) {
-                    banner.classList.remove('hidden');
-                    banner.classList.add('flex');
-                }
+                selectWalkCheckpoint(0, false);
+                checkWalkCheckpointProximity();
             }, 80);
+        }
+
+        function selectWalkCheckpoint(idx, panToStop = true) {
+            if (!activeWalkState || !activeWalkState.stops.length) return;
+            const total = activeWalkState.stops.length;
+            const clamped = ((idx % total) + total) % total;
+            activeWalkState.currentIdx = clamped;
+            const stop = activeWalkState.stops[clamped];
+            const isChecked = activeWalkState.checkedInIndices.has(clamped);
+            const distMeters = Math.round(haversineMeters(currentUserLocation, [stop.lat, stop.lng]));
+
+            const stepPill = document.getElementById('walk-deck-step-pill');
+            const titleEl = document.getElementById('walk-deck-stop-title');
+            const metaEl = document.getElementById('walk-deck-stop-meta');
+            const factEl = document.getElementById('walk-deck-stop-fact');
+            const checkinBtn = document.getElementById('walk-deck-checkin-btn');
+            const dotsEl = document.getElementById('walk-deck-dots');
+
+            if (stepPill) {
+                stepPill.textContent = `Stop ${clamped + 1} of ${total}`;
+                stepPill.style.background = activeWalkState.trail.color;
+            }
+            if (titleEl) titleEl.textContent = stop.name;
+            if (metaEl) metaEl.textContent = `${stop.tag} • ${distMeters} m from you`;
+            if (factEl) factEl.textContent = stop.fact;
+            if (checkinBtn) {
+                if (isChecked) {
+                    checkinBtn.textContent = 'Checked In ✓';
+                    checkinBtn.className = 'bg-emerald-100 text-emerald-800 text-[11px] font-bold px-3 py-1.5 rounded-full shrink-0';
+                } else {
+                    checkinBtn.textContent = 'Check In';
+                    checkinBtn.className = 'bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold px-3 py-1.5 rounded-full shadow-sm shrink-0 transition-colors';
+                }
+            }
+            if (dotsEl) {
+                dotsEl.innerHTML = activeWalkState.stops.map((_, dIdx) => {
+                    const active = dIdx === clamped;
+                    const done = activeWalkState.checkedInIndices.has(dIdx);
+                    const cls = active
+                        ? 'w-4 h-2 rounded-full bg-gray-900 transition-all'
+                        : (done ? 'w-2 h-2 rounded-full bg-emerald-500' : 'w-2 h-2 rounded-full bg-gray-300');
+                    return `<button type="button" onclick="selectWalkCheckpoint(${dIdx}, true)" class="${cls}" aria-label="Stop ${dIdx + 1}"></button>`;
+                }).join('');
+            }
+
+            if (panToStop && map) {
+                map.flyTo([stop.lat, stop.lng], 17, { duration: 0.55 });
+            }
+        }
+
+        function stepWalkCheckpoint(delta) {
+            if (!activeWalkState) return;
+            selectWalkCheckpoint(activeWalkState.currentIdx + delta, true);
+        }
+
+        function checkInCurrentWalkStop(autoTriggered = false) {
+            if (!activeWalkState) return;
+            const idx = activeWalkState.currentIdx;
+            const stop = activeWalkState.stops[idx];
+            if (!stop || activeWalkState.checkedInIndices.has(idx)) return;
+
+            activeWalkState.checkedInIndices.add(idx);
+            recordExplorerAction('checkpoint_checkin', stop.name);
+            selectWalkCheckpoint(idx, false);
+            showMapToast(autoTriggered ? `Auto check-in: ${stop.name}!` : `Checked in at ${stop.name}!`);
+        }
+
+        function checkWalkCheckpointProximity() {
+            if (!activeWalkState || !activeWalkState.stops) return;
+            activeWalkState.stops.forEach((stop, idx) => {
+                if (activeWalkState.checkedInIndices.has(idx)) return;
+                const dist = haversineMeters(currentUserLocation, [stop.lat, stop.lng]);
+                if (dist <= 25) {
+                    activeWalkState.currentIdx = idx;
+                    checkInCurrentWalkStop(true);
+                }
+            });
+            selectWalkCheckpoint(activeWalkState.currentIdx, false);
+        }
+
+        function closeWalkCheckpointDeck() {
+            activeWalkState = null;
+            walkCheckpointMarkers = [];
+            if (activeRouteLayerGroup) activeRouteLayerGroup.clearLayers();
+            const deck = document.getElementById('walk-checkpoints-deck');
+            if (deck) {
+                deck.classList.add('hidden');
+                deck.classList.remove('flex');
+            }
+        }
+
+        // --- Queen's Wood Explorer Life List & Badges ---
+        const EXPLORER_BADGES_DEF = [
+            {
+                id: 'canopy-listener',
+                title: 'Canopy Listener',
+                desc: 'Identify or log a woodland bird',
+                icon: 'ph-bird',
+                check: (stats) => stats.hasBird
+            },
+            {
+                id: 'flora-explorer',
+                title: 'Flora Explorer',
+                desc: 'Discover a woodland plant or wildflower',
+                icon: 'ph-flower',
+                check: (stats) => stats.hasPlant
+            },
+            {
+                id: 'ancient-hornbeam',
+                title: 'Hornbeam Spotter',
+                desc: 'Log a Hornbeam or Wild Service Tree',
+                icon: 'ph-tree',
+                check: (stats) => stats.hasHornbeamOrService
+            },
+            {
+                id: 'trail-navigator',
+                title: 'Trail Navigator',
+                desc: 'Check in at a Curated Walk stop or finish a route',
+                icon: 'ph-map-trifold',
+                check: (stats) => stats.hasCheckpointOrRoute
+            },
+            {
+                id: 'woodland-chronicler',
+                title: 'Wood Chronicler',
+                desc: 'Log 3 or more sightings in Queen’s Wood',
+                icon: 'ph-star',
+                check: (stats) => stats.totalSightings >= 3
+            }
+        ];
+
+        let explorerProgressState = {
+            checkpoints: [],
+            routesCompleted: 0,
+            unlockedBadgeIds: []
+        };
+
+        function loadExplorerProgressState() {
+            try {
+                const parsed = JSON.parse(safeGetStorage('qw_explorer_progress', 'null'));
+                if (parsed && typeof parsed === 'object') {
+                    explorerProgressState = {
+                        checkpoints: Array.isArray(parsed.checkpoints) ? parsed.checkpoints : [],
+                        routesCompleted: Number(parsed.routesCompleted) || 0,
+                        unlockedBadgeIds: Array.isArray(parsed.unlockedBadgeIds) ? parsed.unlockedBadgeIds : []
+                    };
+                }
+            } catch (_) {}
+        }
+
+        function saveExplorerProgressState() {
+            safeSetStorage('qw_explorer_progress', JSON.stringify(explorerProgressState));
+        }
+
+        function recordExplorerAction(actionType, label = '') {
+            if (actionType === 'checkpoint_checkin' && label && !explorerProgressState.checkpoints.includes(label)) {
+                explorerProgressState.checkpoints.push(label);
+            } else if (actionType === 'route_completed') {
+                explorerProgressState.routesCompleted++;
+            }
+            saveExplorerProgressState();
+            renderExplorerLifeListAndBadges(true);
+        }
+
+        function renderExplorerLifeListAndBadges(announceNew = false) {
+            const subEl = document.getElementById('lifelist-progress-subtitle');
+            const countEl = document.getElementById('lifelist-badge-count');
+            const barEl = document.getElementById('lifelist-progress-bar');
+            const rowEl = document.getElementById('explorer-badges-row');
+            if (!rowEl) return;
+
+            const uniqueSpecies = new Set();
+            let hasBird = birdNetDetections.length > 0;
+            let hasPlant = false;
+            let hasHornbeamOrService = false;
+
+            birdNetDetections.forEach(d => {
+                if (d.common) uniqueSpecies.add(d.common.toLowerCase());
+            });
+
+            userSightings.forEach(s => {
+                const n = String(s.name || '').toLowerCase();
+                if (n) uniqueSpecies.add(n);
+                if (s.category === 'bird' || n.includes('owl') || n.includes('woodpecker') || n.includes('robin') || n.includes('blackbird')) {
+                    hasBird = true;
+                }
+                if (s.category === 'plant' || s.category === 'tree' || n.includes('bluebell') || n.includes('anemone') || n.includes('hornbeam') || n.includes('service')) {
+                    hasPlant = true;
+                }
+                if (n.includes('hornbeam') || n.includes('wild service') || n.includes('carpinus')) {
+                    hasHornbeamOrService = true;
+                }
+            });
+
+            explorerProgressState.checkpoints.forEach(cp => uniqueSpecies.add(cp.toLowerCase()));
+
+            const stats = {
+                hasBird,
+                hasPlant,
+                hasHornbeamOrService,
+                hasCheckpointOrRoute: explorerProgressState.checkpoints.length > 0 || explorerProgressState.routesCompleted > 0,
+                totalSightings: userSightings.length
+            };
+
+            let unlockedCount = 0;
+            const prevUnlocked = new Set(explorerProgressState.unlockedBadgeIds);
+
+            rowEl.innerHTML = EXPLORER_BADGES_DEF.map(badge => {
+                const unlocked = badge.check(stats);
+                if (unlocked) {
+                    unlockedCount++;
+                    if (!prevUnlocked.has(badge.id)) {
+                        explorerProgressState.unlockedBadgeIds.push(badge.id);
+                        if (announceNew) {
+                            showMapToast(`Badge Unlocked: ${badge.title}!`);
+                        }
+                    }
+                }
+                return `
+                    <div title="${escapeHtml(badge.desc)}" class="shrink-0 px-3 py-2 rounded-2xl border flex items-center gap-2 ${unlocked ? 'bg-emerald-50 border-emerald-200 text-emerald-950' : 'bg-gray-50 border-gray-100 text-gray-400 opacity-75'}">
+                        <span class="h-7 w-7 rounded-xl flex items-center justify-center ${unlocked ? 'bg-emerald-600 text-white shadow-sm' : 'bg-gray-200 text-gray-500'}">
+                            <i class="ph-fill ${badge.icon} text-sm"></i>
+                        </span>
+                        <div class="min-w-0">
+                            <span class="text-[11px] font-bold block leading-tight">${escapeHtml(badge.title)}</span>
+                            <span class="text-[9px] font-semibold block">${unlocked ? 'Unlocked ✓' : 'Locked'}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            saveExplorerProgressState();
+
+            const discovered = Math.min(12, uniqueSpecies.size);
+            const pct = Math.min(100, Math.round((discovered / 12) * 100));
+            if (subEl) subEl.textContent = `${discovered} of 12 resident species & stops discovered`;
+            if (countEl) countEl.textContent = `${unlockedCount}/${EXPLORER_BADGES_DEF.length} Badges`;
+            if (barEl) barEl.style.width = `${pct}%`;
+            hydrateOfflineIcons(rowEl);
         }
 
         // --- Woodland Guide ---
@@ -4013,7 +4872,7 @@
                 btn.className = 'guide-filter-btn bg-white text-gray-600 border border-gray-200 px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 hover:bg-gray-100 transition-colors';
             });
             if (btnEl) {
-                btnEl.className = 'guide-filter-btn bg-gray-800 text-white px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 transition-colors';
+                btn.className = 'guide-filter-btn bg-gray-800 text-white px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 transition-colors';
             }
             renderWoodlandGuide(category);
         }
@@ -4615,6 +5474,7 @@
             renderUserSightings();
             renderLiveWoodFeed();
             renderSightingMapMarkers();
+            renderExplorerLifeListAndBadges(true);
             closeSightingModal();
             if (offlineQueued) {
                 showMapToast('Sighting saved offline & pinned on map');
@@ -4791,6 +5651,37 @@
         const BIRDNET_EN_NAMES_URLS = [
             'https://birdnet.cornell.edu/models/v3/names/en.json'
         ];
+
+        let ortLoaderPromise = null;
+        function ensureOnnxRuntimeLoaded() {
+            if (typeof window.ort !== 'undefined') return Promise.resolve(true);
+            if (ortLoaderPromise) return ortLoaderPromise;
+            ortLoaderPromise = new Promise((resolve) => {
+                const cdnList = [
+                    'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js',
+                    'https://unpkg.com/onnxruntime-web@1.20.1/dist/ort.min.js'
+                ];
+                let idx = 0;
+                const tryNext = () => {
+                    if (typeof window.ort !== 'undefined') {
+                        resolve(true);
+                        return;
+                    }
+                    if (idx >= cdnList.length) {
+                        resolve(false);
+                        return;
+                    }
+                    const s = document.createElement('script');
+                    s.src = cdnList[idx++];
+                    s.async = true;
+                    s.onload = () => resolve(typeof window.ort !== 'undefined');
+                    s.onerror = () => tryNext();
+                    document.head.appendChild(s);
+                };
+                tryNext();
+            });
+            return ortLoaderPromise;
+        }
 
         let birdNetAudioSession = null;
         let birdNetGeoSession = null;
@@ -5106,9 +5997,7 @@
                         }
                         return buf;
                     }
-                } catch (_) {
-                    // Try next mirror URL
-                }
+                } catch (_) {}
             }
             return null;
         }
@@ -5116,16 +6005,6 @@
         async function initOnDeviceBirdNetModel(showProgress = true) {
             if (birdNetOnnxReady && birdNetAudioSession) return true;
             if (birdNetOnnxLoading) return false;
-            if (typeof window.ort === 'undefined') {
-                const sub = document.getElementById('birdnet-onnx-subtitle');
-                const gateStatus = document.getElementById('birdnet-gate-status');
-                const msg = isAppOffline
-                    ? 'Offline Mode — ONNX Runtime requires initial online cache or a local .onnx model.'
-                    : 'ONNX Runtime WebAssembly library failed to load — check your internet connection and refresh.';
-                if (sub) sub.textContent = msg;
-                if (gateStatus) gateStatus.textContent = msg;
-                return false;
-            }
 
             birdNetOnnxLoading = true;
             const progWrap = document.getElementById('birdnet-onnx-progress-wrap');
@@ -5158,6 +6037,11 @@
             }
 
             try {
+                const ortReady = await ensureOnnxRuntimeLoaded();
+                if (!ortReady || typeof window.ort === 'undefined') {
+                    throw new Error('ONNX Runtime unavailable');
+                }
+
                 window.ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/';
                 window.ort.env.wasm.numThreads = 1;
                 window.ort.env.wasm.proxy = false;
@@ -5235,7 +6119,7 @@
 
         async function handleLocalBirdNetOnnxFile(event) {
             const file = event.target?.files?.[0];
-            if (!file || typeof window.ort === 'undefined') return;
+            if (!file) return;
             const sub = document.getElementById('birdnet-onnx-subtitle');
             const gateStatus = document.getElementById('birdnet-gate-status');
             const msg = `Loading local ONNX graph: ${file.name}...`;
@@ -5243,6 +6127,10 @@
             if (gateStatus) gateStatus.textContent = msg;
 
             try {
+                const ortReady = await ensureOnnxRuntimeLoaded();
+                if (!ortReady || typeof window.ort === 'undefined') {
+                    throw new Error('ONNX Runtime unavailable');
+                }
                 window.ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/';
                 window.ort.env.wasm.numThreads = 1;
                 window.ort.env.wasm.proxy = false;
@@ -5964,6 +6852,7 @@
             birdNetDetections = birdNetDetections.slice(0, 30);
 
             renderBirdNetDetections();
+            renderExplorerLifeListAndBadges(true);
         }
 
         function renderBirdNetDetections() {
@@ -6062,41 +6951,49 @@
             URL.revokeObjectURL(url);
         }
 
-        // --- App Bootstrapping ---
-        document.addEventListener('DOMContentLoaded', () => {
-            startOfflineIconObserver();
-            hydrateOfflineIcons();
-            setTimeout(() => hydrateOfflineIcons(), 650);
+        // --- Resilient App Bootstrapping (runs immediately whether DOMContentLoaded has fired or not) ---
+        let appBootstrapped = false;
+        function bootstrapQueensWoodApp() {
+            if (appBootstrapped) return;
+            appBootstrapped = true;
 
-            setupDynamicPwaManifest();
-            updateInstalledUiState();
+            try { hydrateOfflineIcons(document, true); } catch (_) {}
+            try { startOfflineIconObserver(); } catch (_) {}
+            try { setupDynamicPwaManifest(); } catch (_) {}
+            try { updateInstalledUiState(); } catch (_) {}
 
             window.addEventListener('online', handleOnlineRestored);
             window.addEventListener('offline', () => activateOfflineWoodlandMode('offline_event'));
 
-            const plantKeyInput = document.getElementById('plantnet-key-input');
-            const cartoKeyInput = document.getElementById('carto-key-input');
-            const birdServerInput = document.getElementById('birdnet-server-input');
-            const weekEl = document.getElementById('birdnet-week-num');
+            try {
+                const plantKeyInput = document.getElementById('plantnet-key-input');
+                const cartoKeyInput = document.getElementById('carto-key-input');
+                const birdServerInput = document.getElementById('birdnet-server-input');
+                const weekEl = document.getElementById('birdnet-week-num');
 
-            if (plantKeyInput) plantKeyInput.value = plantNetApiKey;
-            if (cartoKeyInput) cartoKeyInput.value = cartoApiKey;
-            if (birdServerInput && birdNetServerUrl) birdServerInput.value = birdNetServerUrl;
-            if (weekEl) weekEl.textContent = String(getIsoWeek48());
+                if (plantKeyInput) plantKeyInput.value = plantNetApiKey;
+                if (cartoKeyInput) cartoKeyInput.value = cartoApiKey;
+                if (birdServerInput && birdNetServerUrl) birdServerInput.value = birdNetServerUrl;
+                if (weekEl) weekEl.textContent = String(getIsoWeek48());
+            } catch (_) {}
 
-            loadSightingsFromStorage();
-            syncObserverUsernameInputs();
-            renderCuratedTrails();
-            renderUserSightings();
-            renderWoodlandGuide('all');
-            syncSightingsOverlayUi();
-            updateBirdNetEngineStatusUi();
+            try { loadSightingsFromStorage(); } catch (_) {}
+            try { loadExplorerProgressState(); } catch (_) {}
+            try { syncObserverUsernameInputs(); } catch (_) {}
+            try { syncPushNotificationsToggleUi(); } catch (_) {}
+            try { renderHighgateSunsetAndSeason(); } catch (_) {}
+            try { renderCuratedTrails(); } catch (_) {}
+            try { renderUserSightings(); } catch (_) {}
+            try { renderWoodlandGuide('all'); } catch (_) {}
+            try { renderExplorerLifeListAndBadges(false); } catch (_) {}
+            try { syncSightingsOverlayUi(); } catch (_) {}
+            try { updateBirdNetEngineStatusUi(); } catch (_) {}
 
             if (navigator.onLine === false) {
-                activateOfflineWoodlandMode('init');
-                refreshOfflineCacheStatusUi();
+                try { activateOfflineWoodlandMode('init'); } catch (_) {}
+                refreshOfflineCacheStatusUi().catch(() => {});
             } else {
-                updateNetworkStatusBanner();
+                try { updateNetworkStatusBanner(); } catch (_) {}
                 refreshOfflineCacheStatusUi().then(() => {
                     const cachedCount = parseInt(safeGetStorage('qw_offline_tile_count', '0'), 10) || 0;
                     const lastCachedAt = parseInt(safeGetStorage('qw_offline_cached_at', '0'), 10) || 0;
@@ -6104,15 +7001,21 @@
                     if (cachedCount === 0 || (Date.now() - lastCachedAt) > fourteenDaysMs) {
                         setTimeout(() => downloadQueensWoodOffline(true), 1200);
                     }
-                });
-                fetchQueensWoodWeather();
-                fetchLiveWoodSightings();
-                checkForAppUpdates(false);
+                }).catch(() => {});
+                fetchQueensWoodWeather().catch(() => {});
+                fetchLiveWoodSightings().catch(() => {});
+                checkForAppUpdates(false).catch(() => {});
             }
 
-            startGeolocationWatch();
-            hydrateOfflineIcons();
-        });
+            try { startGeolocationWatch(); } catch (_) {}
+            try { hydrateOfflineIcons(document, true); } catch (_) {}
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', bootstrapQueensWoodApp);
+        } else {
+            bootstrapQueensWoodApp();
+        }
     </script>
 </body>
 </html>
