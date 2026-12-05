@@ -2396,6 +2396,68 @@
         // =========================================================================
         // 5. LEAFLET MAP INITIALIZATION, GPS PATH RENDERING & MARKERS
         // =========================================================================
+        const memoryTileCache = new Map();
+
+        function createOfflineFallbackTileDataUrl() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 256;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+            if (ctx) {
+                ctx.fillStyle = '#e7efe5';
+                ctx.fillRect(0, 0, 256, 256);
+                ctx.strokeStyle = '#d3e0d0';
+                ctx.lineWidth = 1;
+                for (let g = 0; g <= 256; g += 64) {
+                    ctx.beginPath();
+                    ctx.moveTo(g, 0);
+                    ctx.lineTo(g, 256);
+                    ctx.stroke();
+                    ctx.beginPath();
+                    ctx.moveTo(0, g);
+                    ctx.lineTo(256, g);
+                    ctx.stroke();
+                }
+                ctx.fillStyle = '#6b8468';
+                ctx.font = '600 10px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText("Queen's Wood Offline Grid", 128, 128);
+            }
+            return canvas.toDataURL('image/png');
+        }
+
+        async function readCachedTileBlob(url) {
+            if (memoryTileCache.has(url)) {
+                return memoryTileCache.get(url);
+            }
+            if ('caches' in window) {
+                try {
+                    const cache = await caches.open(OFFLINE_TILE_CACHE_NAME);
+                    const match = await cache.match(url);
+                    if (match) {
+                        return await match.blob();
+                    }
+                } catch (e) {
+                    // Ignore CacheStorage restriction in sandboxed frames
+                }
+            }
+            return null;
+        }
+
+        async function writeCachedTileResponse(url, response) {
+            try {
+                const blob = await response.clone().blob();
+                memoryTileCache.set(url, blob);
+            } catch (e) {}
+
+            if ('caches' in window) {
+                try {
+                    const cache = await caches.open(OFFLINE_TILE_CACHE_NAME);
+                    await cache.put(url, response);
+                } catch (e) {}
+            }
+        }
+
         function initWoodlandMap() {
             const mapEl = document.getElementById('directions-map');
             if (!mapEl || typeof L === 'undefined') return;
@@ -2412,23 +2474,66 @@
                 zoomControl: true
             });
 
-            const esriTopo = L.tileLayer(
+            // Custom offline-first TileLayer that serves downloaded tiles from CacheStorage/memory
+            const CachedEsriTopoLayer = L.TileLayer.extend({
+                createTile: function (coords, done) {
+                    const tile = document.createElement('img');
+                    tile.alt = '';
+                    tile.setAttribute('role', 'presentation');
+                    tile.crossOrigin = 'anonymous';
+                    const url = this.getTileUrl(coords);
+
+                    const renderBlob = (blob) => {
+                        const objUrl = URL.createObjectURL(blob);
+                        tile.onload = () => {
+                            URL.revokeObjectURL(objUrl);
+                            done(null, tile);
+                        };
+                        tile.onerror = () => {
+                            URL.revokeObjectURL(objUrl);
+                            tile.src = createOfflineFallbackTileDataUrl();
+                            done(null, tile);
+                        };
+                        tile.src = objUrl;
+                    };
+
+                    const fetchFromNetwork = () => {
+                        if (!navigator.onLine) {
+                            tile.src = createOfflineFallbackTileDataUrl();
+                            done(null, tile);
+                            return;
+                        }
+                        fetch(url, { mode: 'cors' })
+                            .then((res) => {
+                                if (!res || !res.ok) throw new Error('Tile HTTP error');
+                                writeCachedTileResponse(url, res.clone());
+                                return res.blob();
+                            })
+                            .then((blob) => renderBlob(blob))
+                            .catch(() => {
+                                tile.src = createOfflineFallbackTileDataUrl();
+                                done(null, tile);
+                            });
+                    };
+
+                    readCachedTileBlob(url)
+                        .then((cachedBlob) => {
+                            if (cachedBlob) {
+                                renderBlob(cachedBlob);
+                            } else {
+                                fetchFromNetwork();
+                            }
+                        })
+                        .catch(() => fetchFromNetwork());
+
+                    return tile;
+                }
+            });
+
+            const esriTopo = new CachedEsriTopoLayer(
                 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
                 { maxZoom: 19, crossOrigin: true }
             );
-
-            const cartoVoyager = L.tileLayer(
-                'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-                { subdomains: 'abcd', maxZoom: 19, crossOrigin: true }
-            );
-
-            let esriTileErrors = 0;
-            esriTopo.on('tileerror', () => {
-                esriTileErrors++;
-                if (esriTileErrors >= 4 && mapInstance && !mapInstance.hasLayer(cartoVoyager)) {
-                    cartoVoyager.addTo(mapInstance);
-                }
-            });
 
             esriTopo.addTo(mapInstance);
 
@@ -4119,7 +4224,7 @@
             const urls = [];
             const sw = QUEENS_WOOD_BOUNDS[0];
             const ne = QUEENS_WOOD_BOUNDS[1];
-            for (let z = 15; z <= 17; z++) {
+            for (let z = 15; z <= 18; z++) {
                 const topLeft = latLngToTileXY(ne[0], sw[1], z);
                 const bottomRight = latLngToTileXY(sw[0], ne[1], z);
                 for (let x = topLeft.x - 1; x <= bottomRight.x + 1; x++) {
@@ -4132,10 +4237,6 @@
         }
 
         async function downloadQueensWoodOffline(silent = false) {
-            if (!('caches' in window)) {
-                if (!silent) showAppToast('Offline tile cache not supported in this browser');
-                return;
-            }
             const urls = enumerateQueensWoodTileUrls();
             const homeWrap = document.getElementById('home-offline-progress-wrap');
             const homeBar = document.getElementById('home-offline-progress-bar');
@@ -4148,14 +4249,19 @@
             }
 
             try {
-                const cache = await caches.open(OFFLINE_TILE_CACHE_NAME);
                 let completed = 0;
+                let savedCount = 0;
                 for (const url of urls) {
                     try {
-                        const existing = await cache.match(url);
-                        if (!existing) {
+                        const existingBlob = await readCachedTileBlob(url);
+                        if (existingBlob) {
+                            savedCount++;
+                        } else if (navigator.onLine) {
                             const res = await fetch(url, { mode: 'cors' });
-                            if (res && res.ok) await cache.put(url, res);
+                            if (res && res.ok) {
+                                await writeCachedTileResponse(url, res);
+                                savedCount++;
+                            }
                         }
                     } catch (e) {
                         // Skip single tile error if offline
@@ -4165,9 +4271,15 @@
                     if (homeBar) homeBar.style.width = `${pct}%`;
                     if (setBar) setBar.style.width = `${pct}%`;
                 }
-                safeSetStorage(STORAGE_KEYS.offlineCachedCount, String(urls.length));
-                updateOfflineCacheUI(urls.length);
-                if (!silent) showAppToast(`Cached ${urls.length} Queen's Wood map tiles offline!`);
+
+                if (savedCount === 0 && !navigator.onLine) {
+                    if (!silent) showAppToast("You're offline — connect briefly to download woodland tiles");
+                    return;
+                }
+
+                safeSetStorage(STORAGE_KEYS.offlineCachedCount, String(savedCount));
+                updateOfflineCacheUI(savedCount);
+                if (!silent) showAppToast(`Cached ${savedCount} Queen's Wood map tiles offline!`);
             } catch (err) {
                 if (!silent) showAppToast('Could not complete offline tile download');
             } finally {
@@ -4179,8 +4291,11 @@
         }
 
         async function clearOfflineWoodCache() {
+            memoryTileCache.clear();
             if ('caches' in window) {
-                await caches.delete(OFFLINE_TILE_CACHE_NAME);
+                try {
+                    await caches.delete(OFFLINE_TILE_CACHE_NAME);
+                } catch (e) {}
             }
             safeSetStorage(STORAGE_KEYS.offlineCachedCount, '0');
             updateOfflineCacheUI(0);
