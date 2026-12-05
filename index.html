@@ -558,7 +558,13 @@
         <!-- ================= IDENTIFY TAB ================= -->
         <section id="tab-identify" class="hidden flex-1 flex-col tab-content overflow-y-auto pb-24 bg-gray-50">
             <div class="bg-white p-6 shadow-sm rounded-b-3xl flex flex-col gap-2">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Pl@ntNet Botanical Scanner</span>
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Pl@ntNet Botanical Scanner</span>
+                    <span id="identify-network-badge" class="inline-flex items-center gap-1.5 text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+                        <span>Pl@ntNet Live</span>
+                    </span>
+                </div>
                 <h1 id="identify-header-title" class="text-2xl font-bold text-gray-800">Identify Flora</h1>
                 <p id="identify-header-subtitle" class="text-gray-500 text-sm">Take a photo or upload an image to identify woodland plants, trees, and wildflowers.</p>
             </div>
@@ -1356,31 +1362,16 @@
             <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex flex-col gap-3">
                 <div class="flex items-center justify-between">
                     <span class="font-bold text-gray-800 text-sm">Pl@ntNet Botanical API Key</span>
-                    <span class="text-[10px] font-bold bg-green-100 text-green-700 px-2 py-0.5 rounded-full">Active</span>
+                    <span id="plantnet-key-badge" class="text-[10px] font-bold bg-green-100 text-green-700 px-2 py-0.5 rounded-full">Active</span>
                 </div>
                 <input type="text" id="plantnet-key-input" value="2b10AwWzsi1yxZmzJmtsTaJ8iu" class="w-full bg-gray-100 rounded-xl px-3 py-2 text-xs font-mono text-gray-700 outline-none">
                 <div class="flex items-center justify-between gap-2">
                     <span id="plantnet-save-status" class="text-[11px] text-gray-400">Configured for European &amp; UK flora</span>
-                    <button type="button" onclick="savePlantNetApiKey()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-3.5 py-1.5 rounded-full transition-colors">
-                        Save Key
-                    </button>
-                </div>
-            </div>
-
-            <!-- CARTO API Key Configuration -->
-            <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex flex-col gap-3">
-                <div class="flex items-center justify-between">
-                    <span class="font-bold text-gray-800 text-sm">CARTO API Key</span>
-                    <span class="text-[10px] font-bold bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">Stored</span>
-                </div>
-                <input type="text" id="carto-key-input" value="cb1_5arr_1_a69c0835649c763d497668d0" class="w-full bg-gray-100 rounded-xl px-3 py-2 text-xs font-mono text-gray-700 outline-none">
-                <div class="flex items-center justify-between gap-2">
-                    <button type="button" onclick="restoreDefaultCartoKey()" class="text-[11px] font-semibold text-gray-500 hover:text-gray-700">
-                        Restore Default
-                    </button>
-                    <div class="flex items-center gap-2">
-                        <span id="carto-save-status" class="text-[11px] text-emerald-600 font-semibold hidden">Saved!</span>
-                        <button type="button" onclick="saveCartoApiKey()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-3.5 py-1.5 rounded-full transition-colors">
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" id="plantnet-test-btn" onclick="testPlantNetConnection()" class="bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold px-3 py-1.5 rounded-full transition-colors">
+                            Test
+                        </button>
+                        <button type="button" onclick="savePlantNetApiKey()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-3.5 py-1.5 rounded-full transition-colors">
                             Save Key
                         </button>
                     </div>
@@ -4058,41 +4049,100 @@
             if (fallbackInput) fallbackInput.click();
         }
 
+        function dataUrlToJpegBlob(dataUrl) {
+            const parts = String(dataUrl || '').split(',');
+            if (parts.length < 2) return null;
+            const binary = atob(parts[1]);
+            const len = binary.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binary.charCodeAt(i);
+            }
+            return new Blob([bytes], { type: 'image/jpeg' });
+        }
+
+        function normalizeImageDataUrlToJpeg(rawDataUrl, maxDimension = 1280, quality = 0.9) {
+            return new Promise((resolve) => {
+                if (!rawDataUrl) {
+                    resolve({ dataUrl: '', blob: null });
+                    return;
+                }
+                const img = new Image();
+                img.onload = () => {
+                    try {
+                        const srcW = img.naturalWidth || img.width || 800;
+                        const srcH = img.naturalHeight || img.height || 600;
+                        const scale = Math.min(1, maxDimension / Math.max(srcW, srcH));
+                        const dstW = Math.max(1, Math.round(srcW * scale));
+                        const dstH = Math.max(1, Math.round(srcH * scale));
+
+                        const canvas = document.createElement('canvas');
+                        canvas.width = dstW;
+                        canvas.height = dstH;
+                        const ctx = canvas.getContext('2d');
+                        if (!ctx) {
+                            resolve({ dataUrl: rawDataUrl, blob: dataUrlToJpegBlob(rawDataUrl) });
+                            return;
+                        }
+                        ctx.fillStyle = '#ffffff';
+                        ctx.fillRect(0, 0, dstW, dstH);
+                        ctx.drawImage(img, 0, 0, dstW, dstH);
+
+                        const jpegDataUrl = canvas.toDataURL('image/jpeg', quality);
+                        const jpegBlob = dataUrlToJpegBlob(jpegDataUrl);
+                        resolve({ dataUrl: jpegDataUrl, blob: jpegBlob });
+                    } catch (e) {
+                        resolve({ dataUrl: rawDataUrl, blob: dataUrlToJpegBlob(rawDataUrl) });
+                    }
+                };
+                img.onerror = () => {
+                    resolve({ dataUrl: rawDataUrl, blob: dataUrlToJpegBlob(rawDataUrl) });
+                };
+                img.src = rawDataUrl;
+            });
+        }
+
         function captureLiveCameraPhoto() {
             const videoEl = document.getElementById('camera-stream-video');
             if (!videoEl || !videoEl.videoWidth) return;
 
-            const canvas = document.createElement('canvas');
             const w = videoEl.videoWidth;
             const h = videoEl.videoHeight;
-            canvas.width = w;
-            canvas.height = h;
+            const scale = Math.min(1, 1280 / Math.max(w, h));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(w * scale));
+            canvas.height = Math.max(1, Math.round(h * scale));
             const ctx = canvas.getContext('2d');
             if (ctx) {
                 const cropW = w / currentCameraZoom;
                 const cropH = h / currentCameraZoom;
                 const sx = (w - cropW) / 2;
                 const sy = (h - cropH) / 2;
-                ctx.drawImage(videoEl, sx, sy, cropW, cropH, 0, 0, w, h);
+                ctx.drawImage(videoEl, sx, sy, cropW, cropH, 0, 0, canvas.width, canvas.height);
             }
 
-            currentUploadedPlantDataUrl = canvas.toDataURL('image/jpeg', 0.88);
-            canvas.toBlob(blob => {
-                if (blob) {
-                    currentUploadedPlantFile = new File([blob], 'queens-wood-capture.jpg', { type: 'image/jpeg' });
-                }
-                stopLiveCamera(false);
-                showPlantImagePreview(currentUploadedPlantDataUrl);
-            }, 'image/jpeg', 0.88);
+            currentUploadedPlantDataUrl = canvas.toDataURL('image/jpeg', 0.9);
+            const jpegBlob = dataUrlToJpegBlob(currentUploadedPlantDataUrl);
+            if (jpegBlob) {
+                currentUploadedPlantFile = new File([jpegBlob], 'queens-wood-capture.jpg', { type: 'image/jpeg' });
+            }
+            stopLiveCamera(false);
+            showPlantImagePreview(currentUploadedPlantDataUrl);
         }
 
         function handlePlantUpload(event) {
             const file = event.target.files && event.target.files[0];
             if (!file) return;
-            currentUploadedPlantFile = file;
             const reader = new FileReader();
-            reader.onload = () => {
-                currentUploadedPlantDataUrl = String(reader.result || '');
+            reader.onload = async () => {
+                const rawDataUrl = String(reader.result || '');
+                const normalized = await normalizeImageDataUrlToJpeg(rawDataUrl, 1280, 0.9);
+                currentUploadedPlantDataUrl = normalized.dataUrl || rawDataUrl;
+                if (normalized.blob) {
+                    currentUploadedPlantFile = new File([normalized.blob], 'queens-wood-upload.jpg', { type: 'image/jpeg' });
+                } else {
+                    currentUploadedPlantFile = file;
+                }
                 stopLiveCamera(false);
                 showPlantImagePreview(currentUploadedPlantDataUrl);
             };
@@ -4136,84 +4186,16 @@
             if (uploadBox) uploadBox.classList.remove('hidden');
         }
 
-        async function identifyPlant() {
-            const btn = document.getElementById('identify-btn');
+        function renderPlantMatchesList(matches, modeLabel, badgeClass, noticeBannerHtml = '') {
             const resultsBox = document.getElementById('plant-results');
             if (!resultsBox) return;
 
-            if (btn) {
-                btn.disabled = true;
-                btn.innerHTML = '<i class="ph-bold ph-spinner animate-spin"></i> Identifying Flora...';
-            }
-
-            let matches = [];
-            let usedOfflineFallback = false;
-
-            try {
-                const apiKey = safeGetStorage(STORAGE_KEYS.plantnetKey, DEFAULT_PLANTNET_API_KEY) || DEFAULT_PLANTNET_API_KEY;
-                if (navigator.onLine && currentUploadedPlantFile) {
-                    const formData = new FormData();
-                    formData.append('organs', 'auto');
-                    formData.append('images', currentUploadedPlantFile);
-
-                    const endpoint = `https://my-api.plantnet.org/v2/identify/weurope?api-key=${encodeURIComponent(apiKey)}`;
-                    const resp = await fetch(endpoint, { method: 'POST', body: formData });
-                    if (resp.ok) {
-                        const data = await resp.json();
-                        if (Array.isArray(data.results) && data.results.length > 0) {
-                            matches = data.results.slice(0, 3).map(r => {
-                                const common = (r.species && Array.isArray(r.species.commonNames) && r.species.commonNames[0])
-                                    || (r.species && r.species.scientificNameWithoutAuthor)
-                                    || 'Woodland Species';
-                                const latin = (r.species && r.species.scientificNameWithoutAuthor) || '';
-                                const scorePct = Math.round((r.score || 0) * 100);
-                                return {
-                                    commonName: common,
-                                    scientificName: latin,
-                                    confidence: `${scorePct}% match`,
-                                    note: 'Identified via Pl@ntNet European & UK botanical database.'
-                                };
-                            });
-                        }
-                    }
-                }
-            } catch (err) {
-                console.warn('Pl@ntNet fallback engaged:', err);
-            }
-
-            if (!matches.length) {
-                usedOfflineFallback = true;
-                matches = [
-                    {
-                        commonName: 'European Hornbeam',
-                        scientificName: 'Carpinus betulus',
-                        confidence: '84% Woodland Match',
-                        note: 'Dominant coppiced tree across Queen’s Wood with fluted grey bark and doubly-serrated leaves.'
-                    },
-                    {
-                        commonName: 'Sessile Oak',
-                        scientificName: 'Quercus petraea',
-                        confidence: '76% Woodland Match',
-                        note: 'Veteran standard canopy tree with lobed leaves and stalkless acorns.'
-                    },
-                    {
-                        commonName: 'English Bluebell',
-                        scientificName: 'Hyacinthoides non-scripta',
-                        confidence: '68% Woodland Match',
-                        note: 'Native ancient-woodland ground flora with narrow strap-like leaves.'
-                    }
-                ];
-            }
-
-            const prevCount = Number(safeGetStorage(STORAGE_KEYS.identifiedCount, '0')) || 0;
-            safeSetStorage(STORAGE_KEYS.identifiedCount, String(prevCount + 1));
-            renderBadgesAndLifeList();
-
             resultsBox.innerHTML = `
+                ${noticeBannerHtml}
                 <div class="flex items-center justify-between px-1">
                     <span class="text-xs font-bold uppercase tracking-wider text-gray-500">Top Botanical Matches</span>
-                    <span class="text-[10px] font-bold ${usedOfflineFallback ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'} px-2 py-0.5 rounded-full">
-                        ${usedOfflineFallback ? 'Offline Guide Match' : 'Pl@ntNet Live'}
+                    <span class="text-[10px] font-bold ${badgeClass} px-2.5 py-0.5 rounded-full">
+                        ${escapeHtml(modeLabel)}
                     </span>
                 </div>
                 ${matches.map((m, idx) => `
@@ -4232,13 +4214,191 @@
                     </div>
                 `).join('')}
             `;
-
             resultsBox.classList.remove('hidden');
             resultsBox.classList.add('flex');
+        }
+
+        function useOfflinePlantGuideFallback(reasonText = '') {
+            const offlineMatches = [
+                {
+                    commonName: 'European Hornbeam',
+                    scientificName: 'Carpinus betulus',
+                    confidence: 'Woodland Guide',
+                    note: 'Dominant coppiced tree across Queen’s Wood with fluted grey bark and doubly-serrated leaves.'
+                },
+                {
+                    commonName: 'Sessile Oak',
+                    scientificName: 'Quercus petraea',
+                    confidence: 'Woodland Guide',
+                    note: 'Veteran standard canopy tree with lobed leaves and stalkless acorns.'
+                },
+                {
+                    commonName: 'English Bluebell',
+                    scientificName: 'Hyacinthoides non-scripta',
+                    confidence: 'Woodland Guide',
+                    note: 'Native ancient-woodland ground flora with narrow strap-like leaves.'
+                }
+            ];
+
+            const bannerHtml = reasonText
+                ? `<div class="bg-amber-50 border border-amber-200 rounded-2xl px-3.5 py-2.5 text-[11px] text-amber-900 leading-snug">${escapeHtml(reasonText)}</div>`
+                : '';
+
+            renderPlantMatchesList(
+                offlineMatches,
+                'Offline Woodland Guide',
+                'bg-amber-100 text-amber-800',
+                bannerHtml
+            );
+        }
+
+        async function queryPlantNetProject(project, apiKey, imageBlob) {
+            const formData = new FormData();
+            formData.append('images', imageBlob, 'queens-wood-plant.jpg');
+            formData.append('organs', 'auto');
+
+            const endpoint = `https://my-api.plantnet.org/v2/identify/${encodeURIComponent(project)}?api-key=${encodeURIComponent(apiKey)}&lang=en&no-reject=true`;
+            const resp = await fetch(endpoint, {
+                method: 'POST',
+                body: formData
+            });
+
+            if (!resp.ok) {
+                let apiMessage = '';
+                try {
+                    const errJson = await resp.json();
+                    apiMessage = errJson && errJson.message ? String(errJson.message) : '';
+                } catch (e) {
+                    // Ignore non-JSON body
+                }
+                const err = new Error(apiMessage || `HTTP ${resp.status}`);
+                err.status = resp.status;
+                throw err;
+            }
+
+            return resp.json();
+        }
+
+        async function identifyPlant() {
+            const btn = document.getElementById('identify-btn');
+            const resultsBox = document.getElementById('plant-results');
+            if (!resultsBox) return;
 
             if (btn) {
-                btn.disabled = false;
-                btn.innerHTML = '<i class="ph-bold ph-scan"></i> Identify Plant';
+                btn.disabled = true;
+                btn.innerHTML = '<i class="ph-bold ph-spinner animate-spin"></i> Identifying via Pl@ntNet...';
+            }
+
+            try {
+                let uploadBlob = currentUploadedPlantFile;
+                if ((!uploadBlob || uploadBlob.type !== 'image/jpeg') && currentUploadedPlantDataUrl) {
+                    const normalized = await normalizeImageDataUrlToJpeg(currentUploadedPlantDataUrl, 1280, 0.9);
+                    if (normalized.blob) {
+                        uploadBlob = normalized.blob;
+                        currentUploadedPlantFile = new File([normalized.blob], 'queens-wood-plant.jpg', { type: 'image/jpeg' });
+                    }
+                }
+
+                if (!uploadBlob) {
+                    showGlobalToast('Please capture or select a plant photo first');
+                    return;
+                }
+
+                if (!navigator.onLine) {
+                    useOfflinePlantGuideFallback('Device is offline — showing common Queen’s Wood flora from the local field guide.');
+                    return;
+                }
+
+                const apiKey = (safeGetStorage(STORAGE_KEYS.plantnetKey, DEFAULT_PLANTNET_API_KEY) || DEFAULT_PLANTNET_API_KEY).trim();
+                let data = null;
+                let matchedProject = 'weurope';
+
+                try {
+                    data = await queryPlantNetProject('weurope', apiKey, uploadBlob);
+                } catch (primaryErr) {
+                    if (primaryErr && primaryErr.status === 404) {
+                        matchedProject = 'all';
+                        data = await queryPlantNetProject('all', apiKey, uploadBlob);
+                    } else {
+                        throw primaryErr;
+                    }
+                }
+
+                if (data && Array.isArray(data.results) && data.results.length > 0) {
+                    const matches = data.results.slice(0, 4).map(r => {
+                        const speciesObj = r.species || {};
+                        const common = (Array.isArray(speciesObj.commonNames) && speciesObj.commonNames[0])
+                            || speciesObj.scientificNameWithoutAuthor
+                            || 'Woodland Plant';
+                        const latin = speciesObj.scientificNameWithoutAuthor || '';
+                        const family = (speciesObj.family && speciesObj.family.scientificNameWithoutAuthor) || '';
+                        const scorePct = Math.max(1, Math.round((r.score || 0) * 100));
+                        return {
+                            commonName: common,
+                            scientificName: latin,
+                            confidence: `${scorePct}% match`,
+                            note: family
+                                ? `Family: ${family} • Identified live via Pl@ntNet (${matchedProject === 'all' ? 'Global' : 'Western Europe'} flora).`
+                                : 'Identified live via Pl@ntNet botanical database.'
+                        };
+                    });
+
+                    const prevCount = Number(safeGetStorage(STORAGE_KEYS.identifiedCount, '0')) || 0;
+                    safeSetStorage(STORAGE_KEYS.identifiedCount, String(prevCount + 1));
+                    renderBadgesAndLifeList();
+
+                    renderPlantMatchesList(
+                        matches,
+                        'Pl@ntNet Live',
+                        'bg-emerald-100 text-emerald-800'
+                    );
+                } else {
+                    throw Object.assign(new Error('No matching plant species returned by Pl@ntNet.'), { status: 404 });
+                }
+            } catch (err) {
+                const status = err && err.status;
+                let title = 'Pl@ntNet Live Scan Unavailable';
+                let detail = err && err.message ? err.message : 'Network or CORS connection issue while contacting Pl@ntNet.';
+
+                if (status === 404) {
+                    title = 'No Plant Recognized in Photo';
+                    detail = 'Pl@ntNet could not match a plant in this frame. Try moving closer to a single leaf, blossom, or bark texture.';
+                } else if (status === 401 || status === 403) {
+                    title = 'Pl@ntNet API Key / Domain Blocked';
+                    detail = `Pl@ntNet rejected this request (${detail}). Verify your API key or authorize this site domain in my.plantnet.org.`;
+                } else if (status === 429) {
+                    title = 'Pl@ntNet Daily Quota Reached';
+                    detail = 'Your Pl@ntNet API key has reached its daily identification limit.';
+                }
+
+                resultsBox.innerHTML = `
+                    <div class="bg-white rounded-3xl p-4 shadow-sm border border-amber-200 flex flex-col gap-3">
+                        <div class="flex items-start gap-2.5">
+                            <div class="h-9 w-9 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
+                                <i class="ph-bold ph-warning-circle text-lg"></i>
+                            </div>
+                            <div class="min-w-0 flex-1">
+                                <h4 class="font-bold text-gray-800 text-sm">${escapeHtml(title)}</h4>
+                                <p class="text-xs text-gray-600 mt-1 leading-relaxed">${escapeHtml(detail)}</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 pt-1">
+                            <button type="button" onclick="identifyPlant()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold py-2.5 px-3 rounded-full transition-colors">
+                                Retry Pl@ntNet
+                            </button>
+                            <button type="button" onclick="useOfflinePlantGuideFallback('Showing common Queen’s Wood flora from the offline field guide.')" class="flex-1 bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold py-2.5 px-3 rounded-full transition-colors">
+                                Offline Guide
+                            </button>
+                        </div>
+                    </div>
+                `;
+                resultsBox.classList.remove('hidden');
+                resultsBox.classList.add('flex');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = '<i class="ph-bold ph-scan"></i> Identify Plant';
+                }
             }
         }
 
@@ -4377,6 +4537,16 @@
             const onlineBanner = document.getElementById('global-online-banner');
             const netPill = document.getElementById('network-status-pill');
             const homeOfflineBar = document.getElementById('home-offline-active-bar');
+            const identifyBadge = document.getElementById('identify-network-badge');
+
+            if (identifyBadge) {
+                identifyBadge.className = online
+                    ? 'inline-flex items-center gap-1.5 text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full'
+                    : 'inline-flex items-center gap-1.5 text-[10px] font-bold bg-amber-100 text-amber-900 px-2.5 py-0.5 rounded-full';
+                identifyBadge.innerHTML = online
+                    ? '<span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span><span>Pl@ntNet Live</span>'
+                    : '<span class="w-1.5 h-1.5 rounded-full bg-amber-600"></span><span>Offline Guide Mode</span>';
+            }
 
             if (!online) {
                 if (offlineBanner) {
@@ -4574,6 +4744,41 @@
             const status = document.getElementById('plantnet-save-status');
             if (status) status.textContent = 'API key saved locally';
             showGlobalToast('Pl@ntNet API key saved');
+        }
+
+        async function testPlantNetConnection() {
+            const statusEl = document.getElementById('plantnet-save-status');
+            const badgeEl = document.getElementById('plantnet-key-badge');
+            const apiKey = (document.getElementById('plantnet-key-input')?.value || '').trim();
+            if (!apiKey) {
+                showGlobalToast('Enter a Pl@ntNet API key first');
+                return;
+            }
+            if (!navigator.onLine) {
+                if (statusEl) statusEl.textContent = 'Device is offline — connect to test key';
+                return;
+            }
+            if (statusEl) statusEl.textContent = 'Testing Pl@ntNet API connection...';
+            try {
+                const resp = await fetch(`https://my-api.plantnet.org/v2/languages?api-key=${encodeURIComponent(apiKey)}`);
+                if (resp.ok) {
+                    safeSetStorage(STORAGE_KEYS.plantnetKey, apiKey);
+                    if (statusEl) statusEl.textContent = 'Connected to Pl@ntNet Live API ✓';
+                    if (badgeEl) {
+                        badgeEl.textContent = 'Verified';
+                        badgeEl.className = 'text-[10px] font-bold bg-green-100 text-green-700 px-2 py-0.5 rounded-full';
+                    }
+                    showGlobalToast('Pl@ntNet Live API verified!');
+                } else {
+                    if (statusEl) statusEl.textContent = `Pl@ntNet returned HTTP ${resp.status} — check key/domain`;
+                    if (badgeEl) {
+                        badgeEl.textContent = `HTTP ${resp.status}`;
+                        badgeEl.className = 'text-[10px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full';
+                    }
+                }
+            } catch (e) {
+                if (statusEl) statusEl.textContent = 'Could not reach Pl@ntNet (network/CORS)';
+            }
         }
 
         function saveCartoApiKey() {
